@@ -1,0 +1,15 @@
+[Unit]
+Description=Run skill-sync when skills, plugins or MCP servers change
+
+[Path]
+PathChanged=%h/.claude/skills
+PathChanged=%h/.claude/skills-disabled
+PathChanged=%h/.claude/plugins/installed_plugins.json
+PathChanged=%h/.claude/plugins/known_marketplaces.json
+PathChanged=%h/.claude/settings.json
+PathChanged=%h/.config/Claude/claude_desktop_config.json
+PathChanged=%h/.config/Code/User/mcp.json
+Unit=skill-sync.service
+
+[Install]
+WantedBy=default.target

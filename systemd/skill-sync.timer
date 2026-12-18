@@ -1,0 +1,10 @@
+[Unit]
+Description=Run skill-sync at login and every 15 minutes
+
+[Timer]
+OnStartupSec=30s
+OnUnitActiveSec=15min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

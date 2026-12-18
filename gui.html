@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Manager</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
+    --accent: #2f6fde; --accent-soft: #e6eefc; --ok: #1f8a4c; --ok-soft: #e3f3e9;
+    --warn: #a66300; --warn-soft: #fbefdc; --bad: #c0392b; --bad-soft: #fbe5e2;
+    --radius: 10px; --shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17171a; --panel: #212125; --text: #ececea; --muted: #9a9993; --line: #33333a;
+      --accent: #6b9bff; --accent-soft: #23304d; --ok: #4cc27f; --ok-soft: #1c3326;
+      --warn: #e0a44a; --warn-soft: #3a2e1b; --bad: #ff7a6b; --bad-soft: #3d2220;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 960px; margin: 0 auto; padding: 14px 20px 0; display: flex; align-items: center; gap: 12px; }
+  h1 { font-size: 19px; margin: 0; font-weight: 650; }
+  .spacer { flex: 1; }
+  nav { max-width: 960px; margin: 0 auto; padding: 0 20px; display: flex; gap: 4px; }
+  nav button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 12px 10px;
+               font: inherit; color: var(--muted); cursor: pointer; }
+  nav button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  main { max-width: 960px; margin: 0 auto; padding: 18px 20px 80px; }
+  section { display: none; } section.on { display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+           box-shadow: var(--shadow); }
+  .row { display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row .info { flex: 1; min-width: 0; }
+  .name { font-weight: 600; word-break: break-word; }
+  .desc { color: var(--muted); font-size: 13.5px; margin-top: 2px; display: -webkit-box;
+          -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .desc.full { -webkit-line-clamp: unset; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  button.btn { font: inherit; font-size: 13.5px; padding: 6px 12px; border-radius: 7px; cursor: pointer;
+               border: 1px solid var(--line); background: var(--panel); color: var(--text); white-space: nowrap; }
+  button.btn:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  .badge { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; margin-left: 6px;
+           vertical-align: 1px; font-weight: 500; }
+  .b-off { background: var(--warn-soft); color: var(--warn); }
+  .b-pend { background: var(--accent-soft); color: var(--accent); }
+  .b-link { background: var(--line); color: var(--muted); }
+  .pill { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); }
+  .pill.run { background: var(--accent-soft); color: var(--accent); }
+  .pill.err { background: var(--bad-soft); color: var(--bad); }
+  h2 { font-size: 15px; margin: 26px 0 10px; font-weight: 650; }
+  h2:first-child { margin-top: 0; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: -4px 0 10px; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+  input[type=text] { font: inherit; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line);
+                     background: var(--panel); color: var(--text); min-width: 0; }
+  input[type=text]:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .grow { flex: 1; }
+  .switch { position: relative; width: 38px; height: 22px; flex: none; margin-top: 2px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; cursor: pointer;
+                 transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+                        background: #fff; border-radius: 50%; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .switch input:checked + span { background: var(--ok); }
+  .switch input:checked + span::after { transform: translateX(16px); }
+  .switch input:disabled + span { opacity: .5; cursor: default; }
+  details { margin-top: 26px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  details .panel { margin-top: 10px; }
+  .empty { padding: 18px 16px; color: var(--muted); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px;
+        overflow: auto; font-size: 12.5px; line-height: 1.5; max-height: 60vh; white-space: pre-wrap; word-break: break-word; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; padding: 14px 16px; font-size: 14px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  code { font-size: 12.5px; background: var(--line); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(680px, 92vw);
+           padding: 10px 16px; border-radius: 9px; background: var(--text); color: var(--bg); font-size: 14px;
+           opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  #toast.show { opacity: 1; } #toast.err { background: var(--bad); color: #fff; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: center;
+              justify-content: center; z-index: 10; padding: 20px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: var(--panel); border-radius: 12px; padding: 20px; width: min(720px, 100%);
+           max-height: 90vh; overflow: auto; border: 1px solid var(--line); }
+  .modal h3 { margin: 0 0 10px; font-size: 16px; }
+  .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .modal label { display: block; font-size: 13.5px; color: var(--muted); margin: 10px 0 4px; }
+  .modal input[type=text] { width: 100%; }
+  .drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 14px; text-align: center;
+          color: var(--muted); font-size: 13.5px; margin-bottom: 14px; }
+  .drop.over { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .meta { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .notice { background: var(--warn-soft); color: var(--text); border: 1px solid var(--warn); border-radius: var(--radius);
+            padding: 12px 16px; margin-bottom: 18px; font-size: 14px; }
+  .notice b:first-child { color: var(--warn); }
+  .b-local { background: var(--warn-soft); color: var(--warn); }
+  .authbox { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 12px; background: var(--bg); }
+  .modal input[type=password] { font: inherit; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line);
+                                background: var(--panel); color: var(--text); }
+  .apps { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 13.5px; }
+  .apps label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .modal select { font: inherit; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--text); width: 100%; }
+  .busy { opacity: .55; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Skill Manager</h1>
+    <div class="spacer"></div>
+    <span id="syncpill" class="pill">…</span>
+    <button class="btn" id="syncnow">Sync now</button>
+  </div>
+  <nav>
+    <button data-tab="skills" class="on">Skills</button>
+    <button data-tab="plugins">Plugins</button>
+    <button data-tab="marketplaces">Marketplaces</button>
+    <button data-tab="mcp">MCP servers <span class="badge b-local">this computer</span></button>
+    <button data-tab="sync">Sync</button>
+  </nav>
+</header>
+
+<main>
+  <!-- Skills -->
+  <section id="tab-skills" class="on">
+    <div class="drop" id="drop">Drop a <b>.zip</b> or <b>.skill</b> file here to add a skill</div>
+    <div class="toolbar">
+      <button class="btn primary" id="newskill">New skill</button>
+      <button class="btn" id="uploadskill">Upload .zip / .skill</button>
+      <button class="btn" id="importskill">Import from folder</button>
+      <input type="file" id="filepick" accept=".zip,.skill" hidden>
+    </div>
+    <h2>Your skills</h2>
+    <p class="hint">Synced to all your computers. Switching one off moves it to <code>~/.claude/skills-disabled</code>, so Claude stops loading it everywhere.</p>
+    <div class="panel" id="skills"><div class="empty">Loading…</div></div>
+    <details>
+      <summary>From your claude.ai account (<span id="acct-count">0</span>), synced by Anthropic, read-only</summary>
+      <div class="panel" id="acct-skills"></div>
+    </details>
+  </section>
+
+  <!-- Plugins -->
+  <section id="tab-plugins">
+    <h2>Your plugins</h2>
+    <p class="hint">Installed from marketplaces. Install, uninstall and on/off are synced to all your computers.</p>
+    <div class="panel" id="plugins"><div class="empty">Loading…</div></div>
+    <h2>Find plugins</h2>
+    <div class="toolbar">
+      <input type="text" id="q" class="grow" placeholder="Search your marketplaces (name or description)">
+      <button class="btn" id="search">Search</button>
+    </div>
+    <div class="panel" id="results"><div class="empty">Type a word and press Search.</div></div>
+    <details>
+      <summary>From your claude.ai account and built in (<span id="acctp-count">0</span>), read-only</summary>
+      <div class="panel" id="acct-plugins"></div>
+    </details>
+  </section>
+
+  <!-- Marketplaces -->
+  <section id="tab-marketplaces">
+    <h2>Marketplaces</h2>
+    <p class="hint">Where plugins come from. Added and removed marketplaces are synced too.</p>
+    <div class="toolbar">
+      <input type="text" id="mkt" class="grow" placeholder="GitHub owner/repo, git URL or folder path">
+      <button class="btn primary" id="addmkt">Add marketplace</button>
+    </div>
+    <div class="panel" id="marketplaces"><div class="empty">Loading…</div></div>
+  </section>
+
+  <!-- MCP -->
+  <section id="tab-mcp">
+    <div class="notice">
+      <b>MCP servers stay on this computer unless you tick "Share with my other computers".</b><br>
+      Without the tick, a server is only shared between the Claude apps on <b id="mcp-host">this computer</b> (Claude Code, Claude Desktop, VS Code).
+      With it, the server (and its token) is copied to your other computers through your private shared store (<code>mcp_shared_remotes</code> in the config, e.g. your home folder on a NAS), never through git. They pick it up whenever they can reach it.
+      <span id="mcp-nosharing" hidden><br><b>Sharing is off:</b> set <code>mcp_shared_remotes</code> in <code>~/.config/skill-sync/config.json</code> to turn it on.</span>
+    </div>
+    <h2>MCP servers on <span id="mcp-host2">this computer</span></h2>
+    <p class="hint">Tick an app to give it the server. A server added in any of these apps shows up here and in the others. Claude Desktop needs a restart to load changes.</p>
+    <div class="toolbar"><button class="btn primary" id="addmcp">Add server</button></div>
+    <div class="panel" id="mcp"><div class="empty">Loading…</div></div>
+    <p class="hint" style="margin-top:12px">Plugin servers and claude.ai connectors are not listed: they come with their plugin or your account.</p>
+  </section>
+
+  <!-- Sync -->
+  <section id="tab-sync">
+    <h2>Library</h2>
+    <div class="panel"><div class="kv" id="synckv"></div></div>
+    <h2>Log</h2>
+    <pre id="log">Loading…</pre>
+  </section>
+</main>
+
+<div class="modal-bg" id="modal"><div class="modal" id="modal-box"></div></div>
+<div id="toast"></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(path, body, opts = {}) {
+  const init = { method: body === undefined ? "GET" : "POST", headers: { "X-Token": TOKEN } };
+  if (body instanceof ArrayBuffer) { init.body = body; init.headers["X-Filename"] = encodeURIComponent(opts.filename || "skill.zip"); }
+  else if (body !== undefined) { init.body = JSON.stringify(body); init.headers["Content-Type"] = "application/json"; }
+  const r = await fetch(path, init);
+  const j = await r.json().catch(() => ({ error: "bad reply from server" }));
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+let toastTimer;
+function toast(msg, err = false) {
+  const t = $("#toast"); t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", err ? 7000 : 3500);
+}
+
+async function act(el, fn, reload) {
+  const holder = el?.closest(".row") || el;
+  holder?.classList.add("busy");
+  try { const r = await fn(); if (r?.message) toast(r.message); await reload?.(); }
+  catch (e) { toast(e.message, true); await reload?.(); }
+  finally { holder?.classList.remove("busy"); }
+}
+
+function modal(html, onReady) {
+  $("#modal-box").innerHTML = html; $("#modal").classList.add("show");
+  onReady?.($("#modal-box"));
+}
+function closeModal() { $("#modal").classList.remove("show"); }
+$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+function confirmBox(title, text, okLabel, fn) {
+  modal(`<h3>${esc(title)}</h3><div>${text}</div>
+    <div class="foot"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>${esc(okLabel)}</button></div>`,
+    box => { $("[data-x]", box).onclick = closeModal; $("[data-ok]", box).onclick = () => { closeModal(); fn(); }; });
+}
+
+const sw = (checked, data, disabled = false) =>
+  `<label class="switch" title="${checked ? "On" : "Off"}"><input type="checkbox" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} ${data}><span></span></label>`;
+
+/* ---------------- tabs ---------------- */
+const loaded = {};
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(name) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === "tab-" + name));
+  ({ skills: loadSkills, plugins: loadPlugins, marketplaces: loadMarkets, mcp: loadMcp, sync: loadSync })[name]();
+}
+
+/* ---------------- skills ---------------- */
+async function loadSkills() {
+  let d;
+  try { d = await api("/api/skills"); } catch (e) { $("#skills").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  $("#skills").innerHTML = d.skills.length ? d.skills.map(s => `
+    <div class="row" data-name="${esc(s.name)}">
+      ${sw(s.enabled, 'data-toggle')}
+      <div class="info">
+        <div class="name">${esc(s.name)}${s.enabled ? "" : '<span class="badge b-off">off</span>'}${s.symlink ? '<span class="badge b-link">linked folder</span>' : ""}${s.synced ? "" : '<span class="badge b-pend">waiting to sync</span>'}</div>
+        <div class="desc" title="Click to expand">${esc(s.description) || "<i>No description</i>"}</div>
+      </div>
+      <div class="actions">
+        <button class="btn" data-view>View</button>
+        <button class="btn" data-open>Open folder</button>
+        <button class="btn danger" data-remove>Remove</button>
+      </div>
+    </div>`).join("") : `<div class="empty">No skills of your own yet. Add one with the buttons above.</div>`;
+  $("#acct-count").textContent = d.account_skills.length;
+  $("#acct-skills").innerHTML = d.account_skills.map(s => `
+    <div class="row"><div class="info"><div class="name">${esc(s.name)}</div><div class="desc">${esc(s.description)}</div></div></div>`).join("")
+    || `<div class="empty">None.</div>`;
+}
+
+$("#skills").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const name = row.dataset.name;
+  if (e.target.matches(".desc")) e.target.classList.toggle("full");
+  if (e.target.matches("[data-view]")) viewSkill(name);
+  if (e.target.matches("[data-open]")) act(null, () => api("/api/skill/open", { name }));
+  if (e.target.matches("[data-remove]"))
+    confirmBox("Remove skill?", `<b>${esc(name)}</b> will be removed from <b>all your computers</b>. A copy is kept in <code>~/.local/state/skill-sync/removed/</code>.`,
+      "Remove everywhere", () => act(row, () => api("/api/skill/remove", { name }), loadSkills));
+});
+$("#skills").addEventListener("change", e => {
+  if (!e.target.matches("[data-toggle]")) return;
+  const row = e.target.closest(".row");
+  act(row, () => api("/api/skill/toggle", { name: row.dataset.name, enabled: e.target.checked }), loadSkills);
+});
+
+async function viewSkill(name) {
+  try {
+    const d = await api("/api/skill/read?name=" + encodeURIComponent(name));
+    modal(`<h3>${esc(name)} / SKILL.md</h3><pre>${esc(d.text)}</pre>
+      <div class="foot"><button class="btn" data-open>Open folder</button><button class="btn primary" data-x>Close</button></div>`,
+      box => { $("[data-x]", box).onclick = closeModal; $("[data-open]", box).onclick = () => act(null, () => api("/api/skill/open", { name })); });
+  } catch (e) { toast(e.message, true); }
+}
+
+$("#newskill").onclick = () => modal(`<h3>New skill</h3>
+  <label>Name (letters, numbers, - and _)</label><input type="text" id="ns-name" placeholder="my-skill">
+  <label>When should Claude use it?</label><input type="text" id="ns-desc" placeholder="Use when …">
+  <p class="hint" style="margin-top:12px">Creates <code>~/.claude/skills/&lt;name&gt;/SKILL.md</code> and opens it in your editor.</p>
+  <div class="foot"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Create</button></div>`,
+  box => {
+    $("#ns-name").focus();
+    $("[data-x]", box).onclick = closeModal;
+    $("[data-ok]", box).onclick = () => { const name = $("#ns-name").value.trim(), description = $("#ns-desc").value;
+      closeModal(); act(null, () => api("/api/skill/new", { name, description }), loadSkills); };
+  });
+
+$("#importskill").onclick = () => modal(`<h3>Import a skill</h3>
+  <label>Folder with a SKILL.md, or a .zip / .skill file</label><input type="text" id="imp-path" placeholder="~/Downloads/my-skill">
+  <div class="foot"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>Import</button></div>`,
+  box => {
+    $("#imp-path").focus();
+    $("[data-x]", box).onclick = closeModal;
+    $("[data-ok]", box).onclick = () => { const path = $("#imp-path").value; closeModal();
+      act(null, () => api("/api/skill/import", { path }), loadSkills); };
+  });
+
+$("#uploadskill").onclick = () => $("#filepick").click();
+$("#filepick").onchange = e => { const f = e.target.files[0]; if (f) uploadFile(f); e.target.value = ""; };
+async function uploadFile(f) {
+  if (!/\.(zip|skill)$/i.test(f.name)) return toast("Only .zip or .skill files", true);
+  act(null, async () => api("/api/skill/upload", await f.arrayBuffer(), { filename: f.name }), loadSkills);
+}
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) uploadFile(f); });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+/* ---------------- plugins ---------------- */
+async function loadPlugins() {
+  let d;
+  try { d = await api("/api/plugins"); } catch (e) { $("#plugins").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  $("#plugins").innerHTML = d.plugins.length ? d.plugins.map(p => `
+    <div class="row" data-id="${esc(p.id)}">
+      ${sw(p.enabled, 'data-toggle')}
+      <div class="info">
+        <div class="name">${esc(p.name)}${p.enabled ? "" : '<span class="badge b-off">off</span>'}${p.synced ? "" : '<span class="badge b-pend">waiting to sync</span>'}</div>
+        <div class="desc">${esc(p.description) || "<i>No description</i>"}</div>
+        <div class="meta">${esc(p.marketplace)}${p.version ? " · v" + esc(p.version) : ""}</div>
+      </div>
+      <div class="actions">
+        <button class="btn" data-update>Update</button>
+        <button class="btn danger" data-uninstall>Uninstall</button>
+      </div>
+    </div>`).join("") : `<div class="empty">No marketplace plugins installed. Search below to find some.</div>`;
+  $("#acctp-count").textContent = d.account_plugins.length;
+  $("#acct-plugins").innerHTML = d.account_plugins.map(p => `
+    <div class="row"><div class="info"><div class="name">${esc(p.name)}${p.enabled ? "" : '<span class="badge b-off">off</span>'}</div>
+    <div class="desc">${esc(p.description)}</div><div class="meta">${esc(p.scope)}</div></div></div>`).join("") || `<div class="empty">None.</div>`;
+}
+$("#plugins").addEventListener("change", e => {
+  if (!e.target.matches("[data-toggle]")) return;
+  const row = e.target.closest(".row");
+  act(row, () => api("/api/plugin", { action: e.target.checked ? "enable" : "disable", id: row.dataset.id }), loadPlugins);
+});
+$("#plugins").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return; const id = row.dataset.id;
+  if (e.target.matches(".desc")) e.target.classList.toggle("full");
+  if (e.target.matches("[data-update]")) act(row, () => api("/api/plugin", { action: "update", id }), loadPlugins);
+  if (e.target.matches("[data-uninstall]"))
+    confirmBox("Uninstall plugin?", `<b>${esc(id)}</b> will be uninstalled on <b>all your computers</b>.`, "Uninstall everywhere",
+      () => act(row, () => api("/api/plugin", { action: "uninstall", id }), loadPlugins));
+});
+
+async function search() {
+  const q = $("#q").value;
+  $("#results").innerHTML = `<div class="empty">Searching…</div>`;
+  try {
+    const d = await api("/api/available?q=" + encodeURIComponent(q));
+    $("#results").innerHTML = d.results.length ? d.results.map(p => `
+      <div class="row" data-id="${esc(p.id)}">
+        <div class="info"><div class="name">${esc(p.name)}</div><div class="desc">${esc(p.description)}</div>
+        <div class="meta">${esc(p.marketplace)}${p.installs ? " · " + p.installs.toLocaleString() + " installs" : ""}</div></div>
+        <div class="actions">${p.installed ? '<button class="btn" disabled>Installed</button>' : '<button class="btn primary" data-install>Install</button>'}</div>
+      </div>`).join("") : `<div class="empty">Nothing found.</div>`;
+  } catch (e) { $("#results").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+$("#search").onclick = search;
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
+$("#results").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  if (e.target.matches(".desc")) e.target.classList.toggle("full");
+  if (e.target.matches("[data-install]"))
+    act(row, () => api("/api/plugin", { action: "install", id: row.dataset.id }), async () => { await loadPlugins(); await search(); });
+});
+
+/* ---------------- marketplaces ---------------- */
+async function loadMarkets() {
+  try {
+    const d = await api("/api/marketplaces");
+    $("#marketplaces").innerHTML = d.marketplaces.map(m => `
+      <div class="row" data-name="${esc(m.name)}"><div class="info"><div class="name">${esc(m.name)}</div><div class="meta">${esc(m.source)}</div></div>
+      <div class="actions">${m.protected ? '<button class="btn" disabled>Built in</button>' : '<button class="btn danger" data-remove>Remove</button>'}</div></div>`).join("")
+      || `<div class="empty">None.</div>`;
+  } catch (e) { $("#marketplaces").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+$("#addmkt").onclick = () => { const value = $("#mkt").value.trim(); if (!value) return;
+  act($("#addmkt"), () => api("/api/marketplace", { action: "add", value }), async () => { $("#mkt").value = ""; await loadMarkets(); }); };
+$("#marketplaces").addEventListener("click", e => {
+  if (!e.target.matches("[data-remove]")) return;
+  const row = e.target.closest(".row"); const value = row.dataset.name;
+  confirmBox("Remove marketplace?", `<b>${esc(value)}</b> will be removed on <b>all your computers</b>, with the plugins installed from it.`, "Remove everywhere",
+    () => act(row, () => api("/api/marketplace", { action: "remove", value }), loadMarkets));
+});
+
+/* ---------------- mcp ---------------- */
+function mcpSummary(d) {
+  if (d.url) return d.url + (d.headers ? "  · header " + Object.keys(d.headers).join(", ") : "");
+  return [d.command, ...(d.args || [])].join(" ");
+}
+async function loadMcp() {
+  let d;
+  try { d = await api("/api/mcp"); } catch (e) { $("#mcp").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const apps = d.apps.filter(a => a.installed);
+  if (d.host) { $("#mcp-host").textContent = d.host; $("#mcp-host2").textContent = d.host; }
+  $("#mcp-nosharing").hidden = d.sharing;
+  $("#mcp").innerHTML = d.servers.length ? d.servers.map(s => `
+    <div class="row" data-name="${esc(s.name)}">
+      <div class="info">
+        <div class="name">${esc(s.name)}<span class="badge b-link">${s.type === "stdio" ? "command" : esc(s.type)}</span>${s.shared ? `<span class="badge b-pend" title="${s.shared_from ? "Last changed on " + esc(s.shared_from) : ""}">shared${s.shared_from ? " · from " + esc(s.shared_from) : ""}</span>` : '<span class="badge b-local">this computer only</span>'}${s.installed ? "" : '<span class="badge b-off" title="Its program is not installed on this computer, so no app gets it here">not installed here</span>'}${s.clients.length ? "" : '<span class="badge b-off">off everywhere</span>'}</div>
+        <div class="meta"><code>${esc(mcpSummary(s.def))}</code></div>
+        <div class="apps">${apps.map(a => `<label><input type="checkbox" data-app="${a.id}" ${s.clients.includes(a.id) ? "checked" : ""}> ${esc(a.label)}</label>`).join("")}
+          <label style="margin-left:auto"><input type="checkbox" data-share ${s.shared ? "checked" : ""} ${d.sharing ? "" : "disabled"}> Share with my other computers</label></div>
+      </div>
+      <div class="actions"><button class="btn" data-edit>Edit</button><button class="btn danger" data-remove>Remove</button></div>
+    </div>`).join("") : `<div class="empty">No MCP servers yet.</div>`;
+  mcpRows = Object.fromEntries(d.servers.map(s => [s.name, s]));
+}
+let mcpRows = {};
+const shq = a => /^[A-Za-z0-9_\/.:=@%+,-]+$/.test(a) || a === "•••" ? a : "'" + a.replace(/'/g, "'\\''") + "'";
+function mcpForm(title, s, okLabel, submit) {
+  const d = s?.def || {}, isUrl = !!d.url;
+  const cmd = d.command ? [d.command, ...(d.args || [])].map(shq).join(" ") : "";
+  const hdrs = Object.entries(d.headers || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const env = Object.entries(d.env || {}).map(([k, v]) => `${k}=${v}`).join("\n");
+  modal(`
+  <h3>${esc(title)}</h3>
+  <label>Name</label><input type="text" id="m-name" value="${esc(s?.name || "")}" placeholder="e.g. my-server">
+  <label>Kind</label><select id="m-kind"><option value="command">Command (runs on this computer)</option><option value="url" ${isUrl ? "selected" : ""}>URL (http)</option></select>
+  <div id="m-cmd" ${isUrl ? "hidden" : ""}><label>Command with arguments</label><input type="text" id="m-command" value="${esc(cmd)}" placeholder="e.g. /usr/bin/my-cli mcp --flag">
+    <label>Environment (optional, one NAME=value per line)</label><textarea id="m-env" rows="2" style="width:100%;font:inherit">${esc(env)}</textarea></div>
+  <div id="m-url" ${isUrl ? "" : "hidden"}><label>URL</label><input type="text" id="m-u" value="${esc(d.url || "")}" placeholder="https://…/mcp">
+    <div class="authbox">
+      <label style="margin-top:0">Authorization helper</label>
+      <select id="a-kind">
+        <option value="">Choose how this server logs in…</option>
+        <option value="bearer">Token (Bearer): Home Assistant long-lived token, GitHub token, most APIs</option>
+        <option value="apikey">API key in its own header (e.g. X-API-Key)</option>
+        <option value="basic">Username and password (Basic)</option>
+        <option value="oauth">Log in through the browser (OAuth): no header</option>
+        <option value="url">Token is part of the URL: no header</option>
+      </select>
+      <div id="a-fields"></div>
+    </div>
+    <label>Headers (optional, one Name: value per line)</label><textarea id="m-h" rows="2" style="width:100%;font:inherit" placeholder="Authorization: Bearer …">${esc(hdrs)}</textarea></div>
+  ${s?.secrets?.length ? `<p class="hint" style="margin-top:10px">••• is a hidden token or secret (${esc(s.secrets.join(", "))}). Leave ••• where it is to keep it; type over it to replace it.</p>` : ""}
+  <div class="foot"><button class="btn" data-x>Cancel</button><button class="btn primary" data-ok>${esc(okLabel)}</button></div>`,
+  box => {
+    authHelper(box);
+    $("#m-kind", box).onchange = e => { $("#m-cmd", box).hidden = e.target.value !== "command"; $("#m-url", box).hidden = e.target.value !== "url"; };
+    $("[data-x]", box).onclick = closeModal;
+    $("[data-ok]", box).onclick = () => {
+      const body = { name: $("#m-name", box).value.trim(), kind: $("#m-kind", box).value, command: $("#m-command", box).value,
+                     env: $("#m-env", box).value, url: $("#m-u", box).value.trim(), headers: $("#m-h", box).value };
+      closeModal(); submit(body);
+    };
+  });
+}
+/* Authorization helper: builds the right header line and puts it in the Headers box. */
+function authHelper(box) {
+  const kind = $("#a-kind", box), fields = $("#a-fields", box), hdrs = $("#m-h", box);
+  const pw = (id, ph) => `<input type="password" id="${id}" placeholder="${ph}" autocomplete="off" style="width:100%">`;
+  const tx = (id, ph, v = "") => `<input type="text" id="${id}" placeholder="${ph}" value="${esc(v)}" style="width:100%">`;
+  const putBtn = `<div style="margin-top:8px"><button class="btn" id="a-put">Put in headers</button> <span class="meta" id="a-msg"></span></div>`;
+  const setHeader = (name, value) => {
+    const keep = hdrs.value.split("\n").filter(l => l.trim() && l.split(":")[0].trim().toLowerCase() !== name.toLowerCase());
+    if (value !== null) keep.push(`${name}: ${value}`);
+    hdrs.value = keep.join("\n");
+  };
+  const hasAuth = () => hdrs.value.split("\n").some(l => /^\s*authorization\s*:/i.test(l));
+  kind.onchange = () => {
+    const k = kind.value;
+    fields.innerHTML = {
+      bearer: `<label>Token</label>${pw("a-tok", "paste the token")}
+               <p class="meta">Home Assistant: your profile → Security → Long-lived access tokens → Create token.</p>${putBtn}`,
+      apikey: `<label>Header name</label>${tx("a-hn", "X-API-Key", "X-API-Key")}<label>Key</label>${pw("a-tok", "paste the key")}${putBtn}`,
+      basic:  `<label>Username</label>${tx("a-user", "username")}<label>Password</label>${pw("a-pass", "password")}${putBtn}`,
+      oauth:  `<p class="meta">No header needed. Claude Code asks you to log in the first time (or run <code>/mcp</code>); Claude Desktop opens the login page in your browser.</p>
+               ${hasAuth() ? `<button class="btn" id="a-clear">Remove the Authorization header</button>` : ""}`,
+      url:    `<p class="meta">No header needed: the token travels in the URL above, and is hidden as ••• on this page.</p>
+               ${hasAuth() ? `<button class="btn" id="a-clear">Remove the Authorization header</button>` : ""}`,
+    }[k] || "";
+    const msg = t => { const m = $("#a-msg", box); if (m) m.textContent = t; };
+    const put = $("#a-put", box);
+    if (put) put.onclick = ev => {
+      ev.preventDefault();
+      if (k === "bearer") {
+        const t = $("#a-tok", box).value.trim().replace(/^bearer\s+/i, "");
+        if (!t) return msg("Paste the token first.");
+        setHeader("Authorization", "Bearer " + t);
+      } else if (k === "apikey") {
+        const n = $("#a-hn", box).value.trim(), t = $("#a-tok", box).value.trim();
+        if (!/^[A-Za-z0-9-]+$/.test(n)) return msg("Header name: letters, digits and - only.");
+        if (!t) return msg("Paste the key first.");
+        setHeader(n, t);
+      } else if (k === "basic") {
+        const u = $("#a-user", box).value, p = $("#a-pass", box).value;
+        if (!u || !p) return msg("Fill in both.");
+        setHeader("Authorization", "Basic " + btoa(String.fromCharCode(...new TextEncoder().encode(u + ":" + p))));
+      }
+      fields.querySelectorAll("input[type=password]").forEach(i => i.value = "");
+      msg("Done. Save to apply it; a replaced token asks first.");
+    };
+    const clr = $("#a-clear", box);
+    if (clr) clr.onclick = ev => { ev.preventDefault(); setHeader("Authorization", null); clr.remove(); };
+  };
+}
+
+function saveEdit(oldName, body, confirm = false) {
+  act(null, async () => {
+    const r = await api("/api/mcp", { ...body, action: "edit", name: oldName, new_name: body.name, confirm });
+    if (r.needs_confirm) {
+      confirmBox("This edit loses a token",
+        `Saving <b>${esc(oldName)}</b> like this throws away:<ul>${r.lost.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` +
+        `The server may stop connecting. The old version is kept in <code>~/.local/state/skill-sync/mcp-backups</code>.`,
+        "Save anyway", () => saveEdit(oldName, body, true));
+      return null;
+    }
+    return r;
+  }, loadMcp);
+}
+$("#mcp").addEventListener("change", e => {
+  const row = e.target.closest(".row");
+  if (e.target.matches("[data-share]")) {
+    const name = row.dataset.name, shared = e.target.checked;
+    if (!shared) return act(row, () => api("/api/mcp", { action: "share", name, shared }), loadMcp);
+    const sec = mcpRows[name]?.secrets || [];
+    e.target.checked = false;
+    return confirmBox("Share with your other computers?",
+      `<b>${esc(name)}</b> will be copied to your other computers through your private shared store, not git.` +
+      (sec.length ? ` <b>Its token goes with it</b> (${esc(sec.join(", "))}).` : "") +
+      ` Edits and removal on any computer then apply on all of them.`, "Share",
+      () => act(row, () => api("/api/mcp", { action: "share", name, shared: true }), loadMcp));
+  }
+  if (!e.target.matches("[data-app]")) return;
+  const clients = [...row.querySelectorAll("[data-app]:checked")].map(x => x.dataset.app);
+  act(row, () => api("/api/mcp", { action: "clients", name: row.dataset.name, clients }), loadMcp);
+});
+$("#mcp").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const name = row.dataset.name;
+  if (e.target.matches("[data-edit]")) return mcpForm("Edit " + name, mcpRows[name], "Save in every app", body => saveEdit(name, body));
+  if (!e.target.matches("[data-remove]")) return;
+  const sec = mcpRows[name]?.secrets || [];
+  confirmBox("Remove MCP server?", `<b>${esc(name)}</b> will be removed from every Claude app on this computer${mcpRows[name]?.shared ? ", <b>and from your other computers</b> (it is shared)" : ""}.${sec.length ? ` <b>Its token is lost with it</b> (${esc(sec.join(", "))}), unless you restore a backup.` : ""} To keep it but stop using it, untick the apps instead. A backup of each app's file is kept in <code>~/.local/state/skill-sync/mcp-backups</code>.`, "Remove",
+    () => act(row, () => api("/api/mcp", { action: "remove", name }), loadMcp));
+});
+$("#addmcp").onclick = () => mcpForm("Add MCP server", null, "Add to every app",
+  body => act(null, () => api("/api/mcp", { ...body, action: "add" }), loadMcp));
+
+/* ---------------- sync ---------------- */
+async function loadSync() {
+  try {
+    const d = await api("/api/sync");
+    $("#synckv").innerHTML = `<div>Branch</div><div><code>${esc(d.branch)}</code></div>` +
+      d.remotes.map((r, i) => `<div>${i ? "" : "Remotes"}</div><div><code>${esc(r)}</code></div>`).join("") +
+      `<div>Runs</div><div>At login, about 10 s after any change, and every 15 min</div>`;
+    $("#log").textContent = d.log.slice().reverse().join("\n") || "No log yet.";
+  } catch (e) { $("#log").textContent = e.message; }
+}
+$("#syncnow").onclick = () => act($("#syncnow"), () => api("/api/sync", {}));
+
+/* ---------------- heartbeat + sync status ---------------- */
+let wasRunning = false;
+async function ping() {
+  try {
+    const d = await api("/api/ping", {});
+    const s = d.sync, pill = $("#syncpill");
+    if (s.running) { pill.className = "pill run"; pill.textContent = "Syncing…"; }
+    else if (s.error || (s.last_line || "").includes("ERROR")) { pill.className = "pill err"; pill.textContent = "Sync error, see Sync tab"; pill.title = s.error || s.last_line; }
+    else if ((s.last_line || "").includes("not reachable")) { pill.className = "pill err"; pill.textContent = "Library offline"; pill.title = s.last_line; }
+    else { pill.className = "pill"; pill.textContent = s.last_line ? "In sync · " + s.last_line.slice(11, 16) : "Not synced yet"; pill.title = s.last_line || ""; }
+    if (wasRunning && !s.running) { const on = $("nav button.on").dataset.tab; if (on !== "plugins") showTab(on); else loadPlugins(); }
+    wasRunning = s.running;
+  } catch { const pill = $("#syncpill"); pill.className = "pill err"; pill.textContent = "Manager stopped"; }
+}
+setInterval(ping, 3000); ping();
+loadSkills();
+</script>
+</body>
+</html>

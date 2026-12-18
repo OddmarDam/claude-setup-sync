@@ -1,0 +1,14 @@
+{
+  "branch": "library",
+  "remotes": [
+    "git@github.com:YOUR-USER/your-private-skill-library.git",
+    ["you@192.168.1.10:/path/on/nas/skill-library",
+     "you@nas-over-vpn:/path/on/nas/skill-library"]
+  ],
+  "mcp_shared_remotes": [
+    "you@192.168.1.10:/home/you/.config/skill-sync/mcp-shared.json",
+    "you@nas-over-vpn:/home/you/.config/skill-sync/mcp-shared.json"
+  ],
+  "ignore_skills": [],
+  "ignore_plugins": []
+}
