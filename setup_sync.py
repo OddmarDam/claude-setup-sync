@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""skill-sync: keep Claude Code skills and plugins the same on every computer.
+"""claude-setup-sync: keep your Claude setup (skills, plugins, MCP servers) the same on every computer.
 
 The library is a git repo on the NAS. It holds
     skills/<name>/...   copies of ~/.claude/skills/<name>
@@ -9,14 +9,14 @@ Each run compares three states per skill or plugin: the last sync on this
 computer (base), this computer now (local) and the library (remote).
 Whatever changed since the last sync wins; adds, edits and removals go
 both ways. If both sides changed the same skill, the library wins and the
-local copy is kept under ~/.local/state/skill-sync/conflicts/.
+local copy is kept under ~/.local/state/claude-setup-sync/conflicts/.
 
 Skills and plugins that come from the claude.ai account (skills/synced,
 @synced, @builtin) already sync through the account and are left alone.
 
 MCP servers are shared between the Claude apps on this computer (mcp_share.py).
 
-Standard library only. Run `skill-sync --help`.
+Standard library only. Run `claude-setup-sync --help`.
 """
 from __future__ import annotations
 
@@ -36,12 +36,18 @@ from pathlib import Path
 HOME = Path.home()
 CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", HOME / ".claude"))
 SKILLS_DIR = CLAUDE_DIR / "skills"
-# Disabled skills live here: Claude Code does not load them, skill-sync still syncs them.
+# Disabled skills live here: Claude Code does not load them, claude-setup-sync still syncs them.
 DISABLED_DIR = CLAUDE_DIR / "skills-disabled"
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "skill-sync"
-STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "skill-sync"
-CONFIG_FILE = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "skill-sync/config.json"
+DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "claude-setup-sync"
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "claude-setup-sync"
+CONFIG_FILE = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "claude-setup-sync/config.json"
 LIBRARY = DATA_DIR / "library"
+# Until 2026-12 the tool was called skill-sync; its folders are moved on first run.
+OLD_DIRS = [
+    (Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "skill-sync", DATA_DIR),
+    (Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "skill-sync", STATE_DIR),
+    (Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "skill-sync", CONFIG_FILE.parent),
+]
 BASE_FILE = STATE_DIR / "base.json"
 LOG_FILE = STATE_DIR / "sync.log"
 
@@ -216,7 +222,7 @@ def set_skill_enabled(name: str, enabled: bool) -> None:
 
 
 def copy_skill(src: Path, dst: Path) -> None:
-    tmp = dst.parent / f".{dst.name}.skill-sync-tmp"
+    tmp = dst.parent / f".{dst.name}.claude-setup-sync-tmp"
     if tmp.exists():
         shutil.rmtree(tmp)
     shutil.copytree(src, tmp, symlinks=False,
@@ -299,8 +305,8 @@ def commit_edits_on_server(url: str, branch: str) -> None:
     script = (f"cd {shlex.quote(path)} 2>/dev/null"
               f" && [ \"$(git symbolic-ref -q --short HEAD)\" = {shlex.quote(branch)} ]"
               " && git rev-parse -q --verify HEAD >/dev/null"
-              " && git add -A && { git diff --cached --quiet || git -c user.name=skill-sync"
-              " -c user.email=skill-sync@nas commit -q -m 'edited in the library folder'; }")
+              " && git add -A && { git diff --cached --quiet || git -c user.name=claude-setup-sync"
+              " -c user.email=claude-setup-sync@nas commit -q -m 'edited in the library folder'; }")
     p = run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "LogLevel=ERROR",
              host, script], check=False, timeout=60)
     if p.returncode != 0 and p.stderr.strip():
@@ -346,7 +352,7 @@ def prepare_library(reachable: list, branch: str) -> bool:
     git("reset", "-q", "--hard", refs[0])
     git("clean", "-q", "-fdx")
     for ref in refs[1:]:
-        p = git("-c", "user.name=skill-sync", "-c", "user.email=skill-sync@localhost",
+        p = git("-c", "user.name=claude-setup-sync", "-c", "user.email=claude-setup-sync@localhost",
                 "merge", "-q", "--no-edit", "--allow-unrelated-histories", "-X", "ours", ref, check=False)
         if p.returncode != 0:
             git("merge", "--abort", check=False)
@@ -550,11 +556,11 @@ def status() -> int:
     flat = [u for g in cfg["remotes"] for u in (g if isinstance(g, list) else [g])]
     print(f"Library: branch {cfg['branch']} on {', '.join(flat)}")
     print(f"Last sync state: {BASE_FILE if BASE_FILE.exists() else 'never synced'}")
-    print("\nSkills on this computer (synced by skill-sync):")
+    print("\nSkills on this computer (synced by claude-setup-sync):")
     for n, v in read_skills(LOCAL_ROOTS, ignore_s).items() or [("(none)", ":1")]:
         print(f"  {n}{'' if is_enabled(v) else '  (disabled)'}")
     lp = read_local_plugins(ignore_p)
-    print("\nPlugins on this computer (synced by skill-sync):")
+    print("\nPlugins on this computer (synced by claude-setup-sync):")
     for pid, v in lp["plugins"].items() or [("(none)", {"enabled": True})]:
         print(f"  {pid}{'' if v['enabled'] else '  (disabled)'}")
     print("\nNot touched (claude.ai account sync): ~/.claude/skills/synced, @synced, @builtin")
@@ -583,9 +589,22 @@ class SyncLock:
         self.f.close()
 
 
+def migrate_old_dirs() -> None:
+    """Move skill-sync's folders to the claude-setup-sync names (once)."""
+    moved = []
+    for old, new in OLD_DIRS:           # move all first: log() creates STATE_DIR
+        if old.is_dir() and not old.is_symlink() and not new.exists():
+            new.parent.mkdir(parents=True, exist_ok=True)
+            old.rename(new)
+            moved.append(f"{old} -> {new}")
+    for m in moved:
+        log(f"renamed tool: moved {m}")
+
+
 def main() -> int:
     global VERBOSE
-    ap = argparse.ArgumentParser(prog="skill-sync", description=__doc__.split("\n\n")[0])
+    migrate_old_dirs()
+    ap = argparse.ArgumentParser(prog="claude-setup-sync", description=__doc__.split("\n\n")[0])
     ap.add_argument("command", nargs="?", default="sync",
                     choices=["sync", "status", "dry-run", "log", "gui", "mcp"])
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -614,8 +633,8 @@ def main() -> int:
               ". The rest stay on this computer.")
         return 0
     if args.command == "gui":
-        import skill_gui
-        return skill_gui.serve(port=args.port, open_browser=not args.no_browser)
+        import setup_gui
+        return setup_gui.serve(port=args.port, open_browser=not args.no_browser)
 
     try:
         with SyncLock():

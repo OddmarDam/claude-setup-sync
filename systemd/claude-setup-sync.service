@@ -7,6 +7,6 @@ Wants=network-online.target
 Type=oneshot
 # Let a skill finish being written before copying it.
 ExecStartPre=/bin/sleep 10
-ExecStart=%h/.local/bin/skill-sync
+ExecStart=%h/.local/bin/claude-setup-sync
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 Nice=10

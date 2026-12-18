@@ -1,4 +1,4 @@
-"""Web GUI for skill-sync: `skill-sync gui` opens it in the browser.
+"""Web GUI for claude-setup-sync: `claude-setup-sync gui` opens it in the browser.
 
 Serves one page on 127.0.0.1 and a small JSON API. Every API call needs the
 per-launch token that is baked into the page, and the Host header must be
@@ -22,7 +22,7 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import skill_sync as ss
+import setup_sync as ss
 import mcp_share
 
 GUI_FILE = ss.STATE_DIR / "gui.json"
@@ -426,7 +426,7 @@ class App:
 
 def make_handler(app: App, port_ref: list):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "skill-sync-gui"
+        server_version = "claude-setup-sync-gui"
 
         def log_message(self, *a):  # quiet
             pass
@@ -558,7 +558,7 @@ def serve(port: int = 0, open_browser: bool = True) -> int:
     ss.VERBOSE = False
     url = _existing_gui()
     if url:
-        print(f"Skill Manager is already running: {url}")
+        print(f"Claude Setup is already running: {url}")
         if open_browser:
             webbrowser.open(url)
         return 0
@@ -571,7 +571,7 @@ def serve(port: int = 0, open_browser: bool = True) -> int:
     ss.STATE_DIR.mkdir(parents=True, exist_ok=True)
     GUI_FILE.write_text(json.dumps({"port": port_ref[0], "token": token}))
     os.chmod(GUI_FILE, 0o600)
-    print(f"Skill Manager: {url}  (Ctrl+C to stop)")
+    print(f"Claude Setup: {url}  (Ctrl+C to stop)")
 
     if app.auto_exit:
         def watchdog():

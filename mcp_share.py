@@ -1,6 +1,6 @@
 """Share MCP servers between the Claude apps on this computer.
 
-One master list, ~/.config/skill-sync/mcp.json (mode 600, never synced to the
+One master list, ~/.config/claude-setup-sync/mcp.json (mode 600, never synced to the
 library because it holds tokens), is kept the same in:
 
     code     Claude Code (terminal, VS Code extension, Desktop's Code tab):
@@ -19,8 +19,8 @@ Each run, per app:
     is adopted, and the edit spreads;
   - a server removed by hand from one app is switched off for that app only;
   - everything else is written from the master list.
-What was last written to each app is kept in ~/.local/state/skill-sync/mcp-written.json.
-Each file is backed up to ~/.local/state/skill-sync/mcp-backups/ before a write.
+What was last written to each app is kept in ~/.local/state/claude-setup-sync/mcp-written.json.
+Each file is backed up to ~/.local/state/claude-setup-sync/mcp-backups/ before a write.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ import subprocess
 import time
 from pathlib import Path
 
-import skill_sync as ss
+import setup_sync as ss
 
 MASTER_FILE = ss.CONFIG_FILE.parent / "mcp.json"
 WRITTEN_FILE = ss.STATE_DIR / "mcp-written.json"
@@ -171,7 +171,7 @@ def backup(path: Path, c: str) -> None:
 
 
 def write_json_file(path: Path, data: dict) -> None:
-    tmp = path.with_suffix(path.suffix + ".skillsync-tmp")
+    tmp = path.with_suffix(path.suffix + ".claude-setup-sync-tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n")
     if path.exists():
         os.chmod(tmp, path.stat().st_mode & 0o777)
@@ -658,7 +658,7 @@ def redact(d: dict) -> dict:
 
 
 def listing() -> dict:
-    """For the GUI and `skill-sync mcp`: every server, redacted, and where it is."""
+    """For the GUI and `claude-setup-sync mcp`: every server, redacted, and where it is."""
     m = load_master() or {"servers": {}}
     present = {c: read_client(c) for c in CLIENTS}
     rows = []

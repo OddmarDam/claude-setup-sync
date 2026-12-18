@@ -1,14 +1,19 @@
-# skill-sync
+# claude-setup-sync
 
-`skill-sync` keeps your Claude Code skills and plugins the same on every computer, and gives every Claude app on a computer (Claude Code, Claude Desktop, VS Code) the same MCP servers. It comes with a small web GUI, the Skill Manager.
+`claude-setup-sync` keeps your Claude setup the same everywhere:
 
-Linux, Python 3.10+ standard library only, systemd user units.
+- **Skills and plugins** on every computer, through a git library you own
+- **MCP servers** in every Claude app on a computer (Claude Code, Claude Desktop, VS Code), and, if you tick them, on your other computers too
 
-Your skills and plugin list live in a **library**: a branch (`library` by default) in one or more git repos that you own, for example a private GitHub repo and a repo on your NAS. skill-sync commits to it; you never have to touch it.
+It comes with a small web GUI, **Claude Setup**. Linux, Python 3.10+ standard library only, systemd user units.
+
+Your skills and plugin list live in a **library**: a branch (`library` by default) in one or more git repos that you own, for example a private GitHub repo and a repo on your NAS. claude-setup-sync commits to it; you never have to touch it.
+
+Formerly called `skill-sync`. Running `install.sh` removes the old install, and the first run moves its folders to the new names.
 
 ## What syncs
 
-| Synced by skill-sync | Already synced by the claude.ai account (left alone) |
+| Synced by claude-setup-sync | Already synced by the claude.ai account (left alone) |
 |---|---|
 | Your own skills: `~/.claude/skills/<name>/`, and switched-off ones in `~/.claude/skills-disabled/<name>/` | `~/.claude/skills/synced/` |
 | Plugin marketplaces (`claude plugin marketplace add …`) | Plugins ending in `@synced` |
@@ -26,13 +31,13 @@ Every Claude app on this computer gets the same MCP servers:
 | Claude Desktop chat / Cowork | `~/.config/Claude/claude_desktop_config.json` |
 | VS Code's own MCP (Copilot) | `~/.config/Code/User/mcp.json` |
 
-The master list is `~/.config/skill-sync/mcp.json` (mode 600). It holds tokens, so it is **not** put in the library and never goes to GitHub.
+The master list is `~/.config/claude-setup-sync/mcp.json` (mode 600). It holds tokens, so it is **not** put in the library and never goes to GitHub.
 
 - A server added or edited in any app is copied to the others at the next run.
 - A server removed by hand from one app is switched off for that app only. Remove it everywhere from the GUI.
 - Claude Desktop only runs local commands, so a URL server is run there through `npx -y mcp-remote <url>` (needs Node). Restart Desktop to load changes.
 - A command server whose program is not installed on this computer is shown as "not installed here" and given to no app.
-- Each app's file and the master list are backed up to `~/.local/state/skill-sync/mcp-backups/` before every write.
+- Each app's file and the master list are backed up to `~/.local/state/claude-setup-sync/mcp-backups/` before every write.
 - Plugin MCP servers and claude.ai connectors are left alone: they come with their plugin or your account.
 
 ### Sharing with your other computers (opt-in)
@@ -43,7 +48,7 @@ MCP servers stay on this computer unless you tick **Share with my other computer
 - Removing a shared server removes it on every computer. Unticking Share stops sharing; the other computers keep their copy as a local server.
 - Which apps get a server stays a per-computer choice.
 
-`skill-sync mcp` shares them now and prints which app has which server.
+`claude-setup-sync mcp` shares them now and prints which app has which server.
 
 ## When it runs
 
@@ -59,18 +64,18 @@ Each run fetches every remote it can reach, merges them, and pushes the result t
 2. Clone this repo and write your settings:
 
    ```bash
-   git clone <this repo> ~/dev/skill-sync
-   mkdir -p ~/.config/skill-sync
-   cp ~/dev/skill-sync/config.example.json ~/.config/skill-sync/config.json
+   git clone <this repo> ~/dev/claude-setup-sync
+   mkdir -p ~/.config/claude-setup-sync
+   cp ~/dev/claude-setup-sync/config.example.json ~/.config/claude-setup-sync/config.json
    # edit remotes (and mcp_shared_remotes if you want to share MCP servers between computers)
-   ~/dev/skill-sync/install.sh
+   ~/dev/claude-setup-sync/install.sh
    ```
 
 3. On your other computers, do the same with the same `config.json`.
 
 The first run on a computer only adds things: it merges that computer's skills and plugins with the library and deletes nothing.
 
-### Settings (`~/.config/skill-sync/config.json`)
+### Settings (`~/.config/claude-setup-sync/config.json`)
 
 | Key | What |
 |---|---|
@@ -81,7 +86,7 @@ The first run on a computer only adds things: it merges that computer's skills a
 
 ## GUI
 
-Open **Skill Manager** from the app menu, or run `skill-sync gui`. It opens in your browser:
+Open **Claude Setup** from the app menu, or run `claude-setup-sync gui`. It opens in your browser:
 
 - **Skills:** switch each skill on/off, view it, open its folder, remove it, create a new one, or add one from a `.zip`/`.skill` file (drag it onto the page) or a folder
 - **Plugins:** switch on/off, update, uninstall, and search your marketplaces to install new ones
@@ -97,23 +102,23 @@ The manager stops by itself about 45 s after you close its tab. It listens only 
 
 | Command | What it does |
 |---|---|
-| `skill-sync` | Sync now |
-| `skill-sync status` | Show what is synced and what would change |
-| `skill-sync dry-run` | Show what a sync would change, without doing it |
-| `skill-sync log` | Show the end of the log |
-| `skill-sync gui` | Open the Skill Manager in your browser |
-| `skill-sync mcp` | Share MCP servers between the Claude apps now, and list them |
+| `claude-setup-sync` | Sync now |
+| `claude-setup-sync status` | Show what is synced and what would change |
+| `claude-setup-sync dry-run` | Show what a sync would change, without doing it |
+| `claude-setup-sync log` | Show the end of the log |
+| `claude-setup-sync gui` | Open the Claude Setup in your browser |
+| `claude-setup-sync mcp` | Share MCP servers between the Claude apps now, and list them |
 
 ## Where things are
 
 | What | Where |
 |---|---|
 | Library | The `library` branch of the repos in `remotes` |
-| Local clone of the library | `~/.local/share/skill-sync/library` |
-| Last-sync state, log | `~/.local/state/skill-sync/` |
-| Skills removed or overwritten by a sync (backup copies) | `~/.local/state/skill-sync/removed/` and `conflicts/` |
-| Settings | `~/.config/skill-sync/config.json` (see above) |
-| MCP master list | `~/.config/skill-sync/mcp.json` (mode 600) |
+| Local clone of the library | `~/.local/share/claude-setup-sync/library` |
+| Last-sync state, log | `~/.local/state/claude-setup-sync/` |
+| Skills removed or overwritten by a sync (backup copies) | `~/.local/state/claude-setup-sync/removed/` and `conflicts/` |
+| Settings | `~/.config/claude-setup-sync/config.json` (see above) |
+| MCP master list | `~/.config/claude-setup-sync/mcp.json` (mode 600) |
 
 ## Rules
 

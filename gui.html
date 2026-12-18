@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Skill Manager</title>
+<title>Claude Setup</title>
 <style>
   :root {
     --bg: #f6f5f2; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
@@ -115,7 +115,7 @@
 <body>
 <header>
   <div class="bar">
-    <h1>Skill Manager</h1>
+    <h1>Claude Setup</h1>
     <div class="spacer"></div>
     <span id="syncpill" class="pill">…</span>
     <button class="btn" id="syncnow">Sync now</button>
@@ -182,7 +182,7 @@
       <b>MCP servers stay on this computer unless you tick "Share with my other computers".</b><br>
       Without the tick, a server is only shared between the Claude apps on <b id="mcp-host">this computer</b> (Claude Code, Claude Desktop, VS Code).
       With it, the server (and its token) is copied to your other computers through your private shared store (<code>mcp_shared_remotes</code> in the config, e.g. your home folder on a NAS), never through git. They pick it up whenever they can reach it.
-      <span id="mcp-nosharing" hidden><br><b>Sharing is off:</b> set <code>mcp_shared_remotes</code> in <code>~/.config/skill-sync/config.json</code> to turn it on.</span>
+      <span id="mcp-nosharing" hidden><br><b>Sharing is off:</b> set <code>mcp_shared_remotes</code> in <code>~/.config/claude-setup-sync/config.json</code> to turn it on.</span>
     </div>
     <h2>MCP servers on <span id="mcp-host2">this computer</span></h2>
     <p class="hint">Tick an app to give it the server. A server added in any of these apps shows up here and in the others. Claude Desktop needs a restart to load changes.</p>
@@ -288,7 +288,7 @@ $("#skills").addEventListener("click", e => {
   if (e.target.matches("[data-view]")) viewSkill(name);
   if (e.target.matches("[data-open]")) act(null, () => api("/api/skill/open", { name }));
   if (e.target.matches("[data-remove]"))
-    confirmBox("Remove skill?", `<b>${esc(name)}</b> will be removed from <b>all your computers</b>. A copy is kept in <code>~/.local/state/skill-sync/removed/</code>.`,
+    confirmBox("Remove skill?", `<b>${esc(name)}</b> will be removed from <b>all your computers</b>. A copy is kept in <code>~/.local/state/claude-setup-sync/removed/</code>.`,
       "Remove everywhere", () => act(row, () => api("/api/skill/remove", { name }), loadSkills));
 });
 $("#skills").addEventListener("change", e => {
@@ -537,7 +537,7 @@ function saveEdit(oldName, body, confirm = false) {
     if (r.needs_confirm) {
       confirmBox("This edit loses a token",
         `Saving <b>${esc(oldName)}</b> like this throws away:<ul>${r.lost.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` +
-        `The server may stop connecting. The old version is kept in <code>~/.local/state/skill-sync/mcp-backups</code>.`,
+        `The server may stop connecting. The old version is kept in <code>~/.local/state/claude-setup-sync/mcp-backups</code>.`,
         "Save anyway", () => saveEdit(oldName, body, true));
       return null;
     }
@@ -567,7 +567,7 @@ $("#mcp").addEventListener("click", e => {
   if (e.target.matches("[data-edit]")) return mcpForm("Edit " + name, mcpRows[name], "Save in every app", body => saveEdit(name, body));
   if (!e.target.matches("[data-remove]")) return;
   const sec = mcpRows[name]?.secrets || [];
-  confirmBox("Remove MCP server?", `<b>${esc(name)}</b> will be removed from every Claude app on this computer${mcpRows[name]?.shared ? ", <b>and from your other computers</b> (it is shared)" : ""}.${sec.length ? ` <b>Its token is lost with it</b> (${esc(sec.join(", "))}), unless you restore a backup.` : ""} To keep it but stop using it, untick the apps instead. A backup of each app's file is kept in <code>~/.local/state/skill-sync/mcp-backups</code>.`, "Remove",
+  confirmBox("Remove MCP server?", `<b>${esc(name)}</b> will be removed from every Claude app on this computer${mcpRows[name]?.shared ? ", <b>and from your other computers</b> (it is shared)" : ""}.${sec.length ? ` <b>Its token is lost with it</b> (${esc(sec.join(", "))}), unless you restore a backup.` : ""} To keep it but stop using it, untick the apps instead. A backup of each app's file is kept in <code>~/.local/state/claude-setup-sync/mcp-backups</code>.`, "Remove",
     () => act(row, () => api("/api/mcp", { action: "remove", name }), loadMcp));
 });
 $("#addmcp").onclick = () => mcpForm("Add MCP server", null, "Add to every app",
