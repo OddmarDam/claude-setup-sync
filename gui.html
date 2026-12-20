@@ -125,6 +125,7 @@
     <button data-tab="plugins">Plugins</button>
     <button data-tab="marketplaces">Marketplaces</button>
     <button data-tab="mcp">MCP servers <span class="badge b-local">this computer</span></button>
+    <button data-tab="memory">Memory</button>
     <button data-tab="sync">Sync</button>
   </nav>
 </header>
@@ -191,6 +192,23 @@
     <p class="hint" style="margin-top:12px">Plugin servers and claude.ai connectors are not listed: they come with their plugin or your account.</p>
   </section>
 
+  <!-- Memory -->
+  <section id="tab-memory">
+    <h2>Claude memory</h2>
+    <p class="hint">Your <code>CLAUDE.md</code> and every project's <code>memory/</code> folder are kept in step between your computers through a private store on your NAS (never git or GitHub). Changes made on two computers are merged; <code>MEMORY.md</code> is merged line by line. Anything overwritten or deleted here is backed up first.</p>
+    <div class="panel"><div class="kv" id="memkv"><div class="empty">Loading…</div></div></div>
+    <div class="toolbar" style="margin-top:12px">
+      <button class="btn primary" id="memsync">Sync memory now</button>
+      <button class="btn" id="mempreview">Preview changes</button>
+      <button class="btn" id="membackups">Open backups</button>
+    </div>
+    <div class="panel" id="mempreviewbox" hidden style="padding:12px 14px"></div>
+    <h2>Files on this computer</h2>
+    <div class="panel" id="memfiles"></div>
+    <h2>Recent memory activity</h2>
+    <pre id="memlog">Loading…</pre>
+  </section>
+
   <!-- Sync -->
   <section id="tab-sync">
     <h2>Library</h2>
@@ -255,7 +273,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b
 function showTab(name) {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === "tab-" + name));
-  ({ skills: loadSkills, plugins: loadPlugins, marketplaces: loadMarkets, mcp: loadMcp, sync: loadSync })[name]();
+  ({ skills: loadSkills, plugins: loadPlugins, marketplaces: loadMarkets, mcp: loadMcp, memory: loadMemory, sync: loadSync })[name]();
 }
 
 /* ---------------- skills ---------------- */
@@ -572,6 +590,41 @@ $("#mcp").addEventListener("click", e => {
 });
 $("#addmcp").onclick = () => mcpForm("Add MCP server", null, "Add to every app",
   body => act(null, () => api("/api/mcp", { ...body, action: "add" }), loadMcp));
+
+/* ---------------- memory ---------------- */
+async function loadMemory() {
+  try {
+    const d = await api("/api/memory");
+    const when = d.last_sync ? new Date(d.last_sync * 1000).toLocaleString() : "never";
+    $("#memkv").innerHTML = d.enabled
+      ? `<div>Store</div><div>${d.remotes.map(r => `<code>${esc(r)}</code>`).join("<br>")}</div>` +
+        `<div>Files here</div><div>${d.file_count} in ${d.projects.length} projects${d.global.length ? " + CLAUDE.md" : ""}</div>` +
+        `<div>Last sync</div><div>${esc(when)}</div>` +
+        `<div>Backups</div><div>${d.backups} (<code>${esc(d.backup_dir)}</code>)</div>`
+      : `<div>Status</div><div><b>Off.</b> Set <code>memory_remotes</code> in <code>~/.config/claude-setup-sync/config.json</code> to turn it on.</div>`;
+    ["memsync", "mempreview"].forEach(id => $("#" + id).disabled = !d.enabled);
+    $("#memfiles").innerHTML = (d.global.length ? `<div class="row"><div class="info"><b>CLAUDE.md</b> <span class="meta">global instructions</span></div></div>` : "") +
+      d.projects.map(p => `<details class="row" style="display:block"><summary><b>${esc(p.slug)}</b> <span class="meta">${p.files.length} file${p.files.length === 1 ? "" : "s"}</span></summary>` +
+        `<div class="meta" style="padding:6px 0 0 14px">${p.files.map(esc).join("<br>")}</div></details>`).join("") ||
+      `<div class="empty">No memory files yet.</div>`;
+    $("#memlog").textContent = d.log.slice().reverse().join("\n") || "No memory activity logged yet.";
+  } catch (e) { $("#memkv").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function memRun(action) {
+  const box = $("#mempreviewbox");
+  const r = await api("/api/memory", { action });
+  if (action === "preview") {
+    box.hidden = false;
+    box.innerHTML = `<b>${r.changes.length ? "A sync now would:" : "Nothing to do: this computer and the store are in step."}</b>` +
+      (r.changes.length ? `<div class="meta" style="margin-top:6px">${r.changes.map(esc).join("<br>")}</div>` : "");
+    return { };
+  }
+  box.hidden = true;
+  return r;
+}
+$("#memsync").onclick = () => act($("#memsync"), () => memRun("sync"), loadMemory);
+$("#mempreview").onclick = () => act($("#mempreview"), () => memRun("preview"));
+$("#membackups").onclick = () => act($("#membackups"), () => api("/api/memory", { action: "open-backups" }));
 
 /* ---------------- sync ---------------- */
 async function loadSync() {

@@ -290,3 +290,30 @@ def share(dry_run: bool = False) -> list[str]:
     for c in changes:
         ss.log(f"memory: {c}", always=dry_run or ss.VERBOSE)
     return changes
+
+
+# ---------------------------------------------------------------- status (GUI)
+
+def status() -> dict:
+    """What the GUI shows: the store, the local files per project, last sync, backups."""
+    files = local_files()
+    projects: dict[str, list[str]] = {}
+    top = []
+    for key in files:
+        if key == "CLAUDE.md":
+            top.append(key)
+            continue
+        _, slug, _, *rest = key.split("/")
+        projects.setdefault(slug, []).append("/".join(rest))
+    backups = sorted(p.name for p in BACKUP_ROOT.iterdir() if p.is_dir()) if BACKUP_ROOT.is_dir() else []
+    last = BASE_FILE.stat().st_mtime if BASE_FILE.exists() else None
+    return {
+        "enabled": bool(_remotes()),
+        "remotes": _remotes(),
+        "global": top,
+        "projects": [{"slug": s, "files": sorted(f)} for s, f in sorted(projects.items())],
+        "file_count": len(files),
+        "last_sync": last,
+        "backups": len(backups),
+        "backup_dir": str(BACKUP_ROOT),
+    }

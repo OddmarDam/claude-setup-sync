@@ -501,6 +501,30 @@ def make_handler(app: App, port_ref: list):
             if method == "POST" and path == "/api/mcp":
                 r = mcp_action(body)
                 return r if isinstance(r, dict) else {"message": r}
+            if method == "GET" and path == "/api/memory":
+                import memory_share
+                d = memory_share.status()
+                d["log"] = [l for l in log_tail(300) if " memory: " in l][-15:]
+                return d
+            if method == "POST" and path == "/api/memory":
+                import memory_share
+                action = body.get("action")
+                if action == "open-backups":
+                    memory_share.BACKUP_ROOT.mkdir(parents=True, exist_ok=True)
+                    open_path(memory_share.BACKUP_ROOT)
+                    return {"message": "opened the backup folder"}
+                if action not in ("sync", "preview"):
+                    raise ValueError("unknown action")
+                if not ss.load_config().get("memory_remotes"):
+                    raise ValueError("memory_remotes is not set in config.json")
+                with ss.SyncLock(blocking=True):
+                    changes = memory_share.run_sync(dry_run=action == "preview")
+                if action == "sync":
+                    for c in changes:
+                        ss.log(f"memory: {c}")
+                return {"changes": changes, "preview": action == "preview",
+                        "message": "" if action == "preview" else
+                        (f"memory synced: {len(changes)} change(s)" if changes else "memory already in step")}
             if method == "GET" and path == "/api/sync":
                 cfg = ss.load_config()
                 flat = [u for g in cfg["remotes"] for u in (g if isinstance(g, list) else [g])]
