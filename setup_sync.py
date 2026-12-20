@@ -15,6 +15,7 @@ Skills and plugins that come from the claude.ai account (skills/synced,
 @synced, @builtin) already sync through the account and are left alone.
 
 MCP servers are shared between the Claude apps on this computer (mcp_share.py).
+Claude's memory is shared between computers through a NAS-only store (memory_share.py).
 
 Standard library only. Run `claude-setup-sync --help`.
 """
@@ -66,6 +67,10 @@ DEFAULT_CONFIG = {
     # "user@host:/path/file.json" over SSH, alternatives first-that-answers.
     # Empty: sharing between computers is off.
     "mcp_shared_remotes": [],
+    # Where Claude's memory (CLAUDE.md and projects/*/memory) is kept:
+    # "user@host:/path/to/folder" over SSH, alternatives first-that-answers.
+    # It holds personal details, so it is never put in git. Empty: memory not synced.
+    "memory_remotes": [],
     # Skill folder names never synced (besides "synced" and dot-folders).
     "ignore_skills": [],
     # Plugin ids never synced.
@@ -404,6 +409,13 @@ def sync(dry_run: bool = False) -> int:
         except Exception as e:  # noqa: BLE001 - never let MCP sharing stop the skill sync
             log(f"mcp: ERROR: {e}", always=True)
 
+    # Claude's memory goes to its own NAS-only store (memory_share.py), never to git.
+    try:
+        import memory_share
+        memory_share.share(dry_run=dry_run)
+    except Exception as e:  # noqa: BLE001 - never let memory sync stop the skill sync
+        log(f"memory: ERROR: {e}", always=True)
+
     branch = cfg["branch"]
     if not cfg["remotes"]:
         log(f"no library remotes set in {CONFIG_FILE}; skills and plugins not synced")
@@ -606,7 +618,7 @@ def main() -> int:
     migrate_old_dirs()
     ap = argparse.ArgumentParser(prog="claude-setup-sync", description=__doc__.split("\n\n")[0])
     ap.add_argument("command", nargs="?", default="sync",
-                    choices=["sync", "status", "dry-run", "log", "gui", "mcp"])
+                    choices=["sync", "status", "dry-run", "log", "gui", "mcp", "memory"])
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--no-browser", action="store_true", help="gui: don't open a browser")
     ap.add_argument("--port", type=int, default=0, help="gui: port (default: a free one)")
@@ -631,6 +643,12 @@ def main() -> int:
         shared = [r["name"] for r in lst["servers"] if r["shared"]]
         print("Shared with your other computers: " + (", ".join(shared) or "none") +
               ". The rest stay on this computer.")
+        return 0
+    if args.command == "memory":
+        import memory_share
+        with SyncLock(blocking=True):
+            changes = memory_share.share()
+        print("\n".join(changes) or "Memory: in step with the store.")
         return 0
     if args.command == "gui":
         import setup_gui

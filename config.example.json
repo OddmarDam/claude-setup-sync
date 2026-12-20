@@ -9,6 +9,10 @@
     "you@192.168.1.10:/home/you/.config/claude-setup-sync/mcp-shared.json",
     "you@nas-over-vpn:/home/you/.config/claude-setup-sync/mcp-shared.json"
   ],
+  "memory_remotes": [
+    "you@192.168.1.10:/home/you/.config/claude-setup-sync/memory",
+    "you@nas-over-vpn:/home/you/.config/claude-setup-sync/memory"
+  ],
   "ignore_skills": [],
   "ignore_plugins": []
 }
