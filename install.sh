@@ -24,12 +24,13 @@ mkdir -p ~/.local/share/applications
 cat > ~/.local/share/applications/claude-setup.desktop <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Claude Setup
-Comment=Manage and sync Claude skills, plugins and MCP servers
+Name=Claude Setup (web)
+Comment=Browser version of Claude Setup (the native window has its own menu entry)
 Exec=$HOME/.local/bin/claude-setup-sync gui
-Icon=preferences-system
+Icon=claude-setup-ui
 Terminal=false
 Categories=Utility;
+NoDisplay=true
 DESKTOP
 systemctl --user daemon-reload
 systemctl --user enable --now claude-setup-sync.path claude-setup-sync.timer
