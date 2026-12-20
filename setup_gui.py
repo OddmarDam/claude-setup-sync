@@ -501,6 +501,12 @@ def make_handler(app: App, port_ref: list):
             if method == "POST" and path == "/api/mcp":
                 r = mcp_action(body)
                 return r if isinstance(r, dict) else {"message": r}
+            if method == "GET" and path == "/api/rules":
+                import rules_share
+                return rules_share.listing()
+            if method == "POST" and path == "/api/rules":
+                import rules_share
+                return rules_share.act(body)
             if method == "GET" and path == "/api/memory":
                 import memory_share
                 d = memory_share.status()

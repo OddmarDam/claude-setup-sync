@@ -99,6 +99,8 @@ fn strs(v: &Value) -> Vec<String> {
 }
 
 struct Data {
+    rules: Vec<Rule>,
+    rules_info: String,
     skills: Vec<Row>,
     plugins: Vec<Row>,
     mcp: Vec<Row>,
@@ -117,6 +119,7 @@ fn load(b: &Backend) -> Result<Data, String> {
     let mcp = b.get("/api/mcp")?;
     let mem = b.get("/api/memory")?;
     let sync = b.get("/api/sync")?;
+    let rl = b.get("/api/rules")?;
 
     let rows = |list: &Value, f: &dyn Fn(&Value) -> Row| -> Vec<Row> {
         list.as_array().map(|a| a.iter().map(f).collect()).unwrap_or_default()
@@ -190,7 +193,29 @@ fn load(b: &Backend) -> Result<Data, String> {
         sync["branch"].as_str().unwrap_or(""),
         strs(&sync["remotes"]).join("\n  ")
     );
+    let mut rules: Vec<Rule> = Vec::new();
+    for key in ["global", "projects", "files"] {
+        for x in rl[key].as_array().into_iter().flatten() {
+            let text = x["text"].as_str().unwrap_or("");
+            let preview: String = if text.chars().count() > 260 { text.chars().take(260).collect::<String>() + "…" } else { text.to_string() };
+            rules.push(Rule {
+                id: s(x, "id"),
+                label: s(x, "label"),
+                title: if key == "global" { "".into() } else { s(x, "title") },
+                text: text.into(),
+                preview: preview.into(),
+                on: x["enabled"].as_bool().unwrap_or(true),
+                editable: x["editable"].as_bool().unwrap_or(false),
+            });
+        }
+    }
+    let rules_info = format!(
+        "Always-on: about {} tokens in CLAUDE.md, of which the active global rules are about {}. Switched-off rules stay in the file but are ignored.",
+        rl["always_on_tokens"], rl["rules_tokens"]
+    );
     Ok(Data {
+        rules,
+        rules_info,
         skills: skills_rows,
         plugins: plugin_rows,
         mcp: mcp_rows,
@@ -210,6 +235,8 @@ fn fmt_time(ts: f64) -> String {
 }
 
 fn apply(ui: &MainWindow, d: Data) {
+    ui.set_rules(ModelRc::new(VecModel::from(d.rules)));
+    ui.set_rules_info(d.rules_info.into());
     ui.set_skills(ModelRc::new(VecModel::from(d.skills)));
     ui.set_plugins(ModelRc::new(VecModel::from(d.plugins)));
     ui.set_mcp(ModelRc::new(VecModel::from(d.mcp)));
@@ -298,6 +325,10 @@ fn main() -> Result<(), slint::PlatformError> {
         ui.set_tab(n);
     }
 
+    if std::env::var("CLAUDE_SETUP_EDIT").is_ok() {
+        ui.set_editing_id("new".into());
+    }
+
     ui.on_reload({ let (b, w) = (backend.clone(), w.clone()); move || refresh(&b, &w) });
     ui.on_sync_now({ let (b, w) = (backend.clone(), w.clone()); move || action(&b, &w, |b| b.post("/api/sync", json!({}))) });
     ui.on_toggle_skill({
@@ -313,6 +344,31 @@ fn main() -> Result<(), slint::PlatformError> {
             let id = id.to_string();
             action(&b, &w, move |b| b.post("/api/plugin", json!({"action": if on {"enable"} else {"disable"}, "id": id})))
         }
+    });
+    ui.on_toggle_rule({
+        let (b, w) = (backend.clone(), w.clone());
+        move |id, on| {
+            let id = id.to_string();
+            action(&b, &w, move |b| b.post("/api/rules", json!({"action": if on {"enable"} else {"disable"}, "id": id})))
+        }
+    });
+    ui.on_save_rule({
+        let (b, w) = (backend.clone(), w.clone());
+        move |id, text| {
+            let (id, text) = (id.to_string(), text.to_string());
+            action(&b, &w, move |b| {
+                if id == "new" { b.post("/api/rules", json!({"action": "add", "text": text})) }
+                else { b.post("/api/rules", json!({"action": "edit", "id": id, "text": text})) }
+            })
+        }
+    });
+    ui.on_delete_rule({
+        let (b, w) = (backend.clone(), w.clone());
+        move |id| { let id = id.to_string(); action(&b, &w, move |b| b.post("/api/rules", json!({"action": "delete", "id": id}))) }
+    });
+    ui.on_open_rule({
+        let (b, w) = (backend.clone(), w.clone());
+        move |id| { let id = id.to_string(); action(&b, &w, move |b| b.post("/api/rules", json!({"action": "open", "id": id}))) }
     });
     ui.on_memory_sync({ let (b, w) = (backend.clone(), w.clone()); move || action(&b, &w, |b| b.post("/api/memory", json!({"action": "sync"}))) });
     ui.on_memory_backups({ let (b, w) = (backend.clone(), w.clone()); move || action(&b, &w, |b| b.post("/api/memory", json!({"action": "open-backups"}))) });

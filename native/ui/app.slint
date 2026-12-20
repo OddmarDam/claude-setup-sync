@@ -9,6 +9,60 @@ export struct Row {
     toggleable: bool,
 }
 
+export struct Rule {
+    id: string,
+    label: string,
+    title: string,
+    text: string,
+    preview: string,
+    on: bool,
+    editable: bool,
+}
+
+component RuleItem inherits Rectangle {
+    in property <Rule> item;
+    callback toggled(bool);
+    callback edit();
+    callback remove();
+    border-radius: 8px;
+    background: #8882;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 10px;
+        VerticalLayout {
+            spacing: 3px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Rectangle {
+                    background: item.label == "Global" ? #22c55e33 : #3b82f633;
+                    border-radius: 6px;
+                    width: lbl.preferred-width + 14px;
+                    height: 18px;
+                    lbl := Text { text: item.label; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                if item.title != "": Text { text: item.title; font-weight: 600; font-size: 13px; vertical-alignment: center; overflow: elide; }
+            }
+            Text {
+                text: item.preview;
+                wrap: word-wrap;
+                font-size: 13px;
+                opacity: item.on ? 1.0 : 0.45;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                if item.editable: Switch { checked: item.on; toggled => { root.toggled(self.checked); } }
+                Button { text: item.editable ? "Edit" : "Open"; clicked => { root.edit(); } }
+                if item.editable: Button { text: "Delete"; clicked => { root.remove(); } }
+            }
+        }
+    }
+}
+
 component RowItem inherits Rectangle {
     in property <Row> item;
     callback toggled(bool);
@@ -87,6 +141,15 @@ export component MainWindow inherits Window {
     in property <bool> memory-enabled: true;
     in property <string> toast;
     in-out property <int> tab;
+    in property <[Rule]> rules;
+    in property <string> rules-info;
+    in-out property <string> editing-id;
+    in-out property <string> editing-text;
+    in-out property <string> confirm-delete;
+    callback toggle-rule(string, bool);
+    callback save-rule(string, string);
+    callback delete-rule(string);
+    callback open-rule(string);
 
     callback sync-now();
     callback reload();
@@ -146,6 +209,33 @@ export component MainWindow inherits Window {
                 }
             }
             Tab {
+                title: "Rules";
+                VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: root.rules-info; font-size: 12px; opacity: 0.7; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                        Button { text: "Add rule"; primary: true; clicked => { root.editing-id = "new"; root.editing-text = ""; } }
+                    }
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 6px;
+                            padding: 4px;
+                            alignment: start;
+                            for r in root.rules: RuleItem {
+                                item: r;
+                                toggled(on) => { root.toggle-rule(r.id, on); }
+                                edit => {
+                                    if (r.editable) { root.editing-id = r.id; root.editing-text = r.text; }
+                                    else { root.open-rule(r.id); }
+                                }
+                                remove => { root.confirm-delete = r.id; }
+                            }
+                        }
+                    }
+                }
+            }
+            Tab {
                 title: "Memory";
                 VerticalLayout {
                     spacing: 8px;
@@ -178,6 +268,57 @@ export component MainWindow inherits Window {
                     Text { text: root.sync-info; font-size: 13px; wrap: word-wrap; }
                     Section { text: "Log"; }
                     TextEdit { vertical-stretch: 1; read-only: true; wrap: no-wrap; font-size: 12px; text: root.log-text; }
+                }
+            }
+        }
+    }
+
+    if root.editing-id != "": Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: #000a;
+        TouchArea { }
+        Rectangle {
+            width: min(720px, root.width - 40px);
+            height: min(420px, root.height - 40px);
+            border-radius: 12px;
+            background: #2a2a30;
+            border-width: 1px;
+            border-color: #8886;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Text { text: root.editing-id == "new" ? "New global rule" : "Edit rule"; font-size: 16px; font-weight: 700; }
+                TextEdit { vertical-stretch: 1; wrap: word-wrap; text <=> root.editing-text; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Cancel"; clicked => { root.editing-id = ""; } }
+                    Button { text: "Save"; primary: true; clicked => { root.save-rule(root.editing-id, root.editing-text); root.editing-id = ""; } }
+                }
+            }
+        }
+    }
+    if root.confirm-delete != "": Rectangle {
+        x: 0; y: 0; width: root.width; height: root.height;
+        background: #000a;
+        TouchArea { }
+        Rectangle {
+            width: min(420px, root.width - 40px);
+            height: 150px;
+            border-radius: 12px;
+            background: #2a2a30;
+            border-width: 1px;
+            border-color: #8886;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                Text { text: "Delete this rule?"; font-size: 16px; font-weight: 700; }
+                Text { text: "A backup is kept. To keep the rule but stop Claude using it, switch it off instead."; wrap: word-wrap; font-size: 13px; opacity: 0.8; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Cancel"; clicked => { root.confirm-delete = ""; } }
+                    Button { text: "Delete"; primary: true; clicked => { root.delete-rule(root.confirm-delete); root.confirm-delete = ""; } }
                 }
             }
         }
