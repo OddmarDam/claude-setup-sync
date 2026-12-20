@@ -278,6 +278,11 @@ fn action(b: &Backend, w: &Weak<MainWindow>, f: impl FnOnce(&Backend) -> Result<
 
 fn main() -> Result<(), slint::PlatformError> {
     let ui = MainWindow::new()?;
+    // Wayland takes the icon from the desktop entry that matches this app id;
+    // it must be set after the first window exists and before it is shown.
+    if let Err(e) = slint::set_xdg_app_id("claude-setup-ui") {
+        eprintln!("app id not set: {e}");
+    }
     let (backend, child) = match ensure_backend() {
         Ok(x) => x,
         Err(e) => {
