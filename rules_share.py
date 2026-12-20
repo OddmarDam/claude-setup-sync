@@ -147,7 +147,7 @@ def _fm(fm: str, key: str) -> str:
 
 
 def _slug_label(slug: str) -> str:
-    s = slug.replace("-home-oddmar", "~", 1)
+    s = slug.replace(str(Path.home()).replace("/", "-"), "~", 1)
     return s.replace("-dev-", "/dev/") or "~"
 
 
