@@ -1,0 +1,12 @@
+[package]
+name = "claude-setup-ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = "1.0.157"
+slint = "1.19.1"
+ureq = { version = "3.6.0", features = ["json"] }
+
+[build-dependencies]
+slint-build = "1.19.1"

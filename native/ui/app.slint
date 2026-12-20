@@ -1,0 +1,182 @@
+import { Button, Switch, TabWidget, ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct Row {
+    id: string,
+    title: string,
+    sub: string,
+    badge: string,
+    on: bool,
+    toggleable: bool,
+}
+
+component RowItem inherits Rectangle {
+    in property <Row> item;
+    callback toggled(bool);
+    height: 58px;
+    border-radius: 8px;
+    background: #8882;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: item.title; font-weight: 600; overflow: elide; vertical-alignment: center; }
+                if item.badge != "": Rectangle {
+                    background: #3b82f633;
+                    border-radius: 6px;
+                    width: badge-text.preferred-width + 14px;
+                    height: 18px;
+                    y: 2px;
+                    badge-text := Text { text: item.badge; font-size: 11px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+            Text { text: item.sub; font-size: 12px; opacity: 0.65; overflow: elide; }
+        }
+        if item.toggleable: Switch {
+            checked: item.on;
+            toggled => { root.toggled(self.checked); }
+        }
+    }
+}
+
+component RowList inherits ScrollView {
+    in property <[Row]> rows;
+    in property <string> empty-text: "Nothing here yet.";
+    callback toggled(string, bool);
+    VerticalLayout {
+        spacing: 6px;
+        padding: 4px;
+        alignment: start;
+        if rows.length == 0: Text { text: root.empty-text; opacity: 0.6; }
+        for r in rows: RowItem { item: r; toggled(on) => { root.toggled(r.id, on); } }
+    }
+}
+
+component Section inherits Text {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+export component MainWindow inherits Window {
+    title: "Claude Setup";
+    preferred-width: 920px;
+    preferred-height: 720px;
+    min-width: 640px;
+    min-height: 480px;
+
+    in property <[Row]> skills;
+    in property <[Row]> plugins;
+    in property <[Row]> mcp;
+    in property <[Row]> memory-projects;
+    in property <string> mcp-note;
+    in property <string> memory-info;
+    in property <string> memory-preview;
+    in property <string> memory-log;
+    in property <string> log-text;
+    in property <string> sync-info;
+    in property <string> status-text: "…";
+    in property <int> status-kind: 0;   // 0 ok, 1 running, 2 error
+    in property <bool> busy;
+    in property <bool> memory-enabled: true;
+    in property <string> toast;
+
+    callback sync-now();
+    callback reload();
+    callback toggle-skill(string, bool);
+    callback toggle-plugin(string, bool);
+    callback memory-sync();
+    callback memory-preview-clicked();
+    callback memory-backups();
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: "Claude Setup"; font-size: 22px; font-weight: 700; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                border-radius: 12px;
+                height: 26px;
+                width: pill-text.preferred-width + 24px;
+                background: root.status-kind == 2 ? #ef444433 : root.status-kind == 1 ? #f59e0b33 : #22c55e33;
+                pill-text := Text { text: root.status-text; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+            }
+            Button { text: "Reload"; clicked => { root.reload(); } }
+            Button { text: "Sync now"; primary: true; enabled: !root.busy; clicked => { root.sync-now(); } }
+        }
+        if root.toast != "": Rectangle {
+            height: 30px;
+            border-radius: 6px;
+            background: #3b82f622;
+            Text { text: root.toast; font-size: 13px; horizontal-alignment: center; vertical-alignment: center; }
+        }
+        TabWidget {
+            vertical-stretch: 1;
+            Tab {
+                title: "Skills";
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "Synced to all your computers. Switching one off moves it to ~/.claude/skills-disabled."; font-size: 12px; opacity: 0.65; wrap: word-wrap; }
+                    RowList { rows: root.skills; empty-text: "No skills of your own yet."; toggled(id, on) => { root.toggle-skill(id, on); } }
+                }
+            }
+            Tab {
+                title: "Plugins";
+                VerticalLayout {
+                    spacing: 8px;
+                    RowList { rows: root.plugins; empty-text: "No plugins installed."; toggled(id, on) => { root.toggle-plugin(id, on); } }
+                }
+            }
+            Tab {
+                title: "MCP servers";
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: root.mcp-note; font-size: 12px; opacity: 0.65; wrap: word-wrap; }
+                    RowList { rows: root.mcp; empty-text: "No MCP servers."; }
+                }
+            }
+            Tab {
+                title: "Memory";
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: "CLAUDE.md and every project's memory folder, kept in step between your computers through a private store on your NAS (never git or GitHub)."; font-size: 12px; opacity: 0.65; wrap: word-wrap; }
+                    Rectangle {
+                        background: #8882; border-radius: 8px;
+                        VerticalLayout { padding: 12px; Text { text: root.memory-info; wrap: word-wrap; font-size: 13px; } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Button { text: "Sync memory now"; primary: true; enabled: root.memory-enabled && !root.busy; clicked => { root.memory-sync(); } }
+                        Button { text: "Preview changes"; enabled: root.memory-enabled && !root.busy; clicked => { root.memory-preview-clicked(); } }
+                        Button { text: "Open backups"; clicked => { root.memory-backups(); } }
+                    }
+                    if root.memory-preview != "": Rectangle {
+                        background: #3b82f622; border-radius: 8px;
+                        VerticalLayout { padding: 12px; Text { text: root.memory-preview; wrap: word-wrap; font-size: 13px; } }
+                    }
+                    Section { text: "Projects on this computer"; }
+                    RowList { rows: root.memory-projects; empty-text: "No memory files yet."; vertical-stretch: 1; }
+                    Section { text: "Recent activity"; }
+                    ScrollView { height: 90px; Text { text: root.memory-log; font-size: 12px; font-family: "monospace"; opacity: 0.8; } }
+                }
+            }
+            Tab {
+                title: "Sync";
+                VerticalLayout {
+                    spacing: 8px;
+                    Text { text: root.sync-info; font-size: 13px; wrap: word-wrap; }
+                    Section { text: "Log"; }
+                    ScrollView { Text { text: root.log-text; font-size: 12px; font-family: "monospace"; } }
+                }
+            }
+        }
+    }
+}
