@@ -4,8 +4,11 @@
 
 - **Skills and plugins** on every computer, through a git library you own
 - **MCP servers** in every Claude app on a computer (Claude Code, Claude Desktop, VS Code), and, if you tick them, on your other computers too
+- **Claude's memory** (what it has learned about you and your projects), through a folder on a machine you own, never git
+- **Your rules** for Claude, listed and editable in one place
+- **A project index** of the code folders on each computer, for Claude to look things up in
 
-It comes with a small web GUI, **Claude Setup**. Linux, Python 3.10+ standard library only, systemd user units.
+It comes with a native window and a small web GUI, **Claude Setup**. Linux, Python 3.10+ standard library only for the engine, systemd user units. The native window is optional (Rust).
 
 Your skills and plugin list live in a **library**: a branch (`library` by default) in one or more git repos that you own, for example a private GitHub repo and a repo on your NAS. claude-setup-sync commits to it; you never have to touch it.
 
@@ -50,6 +53,35 @@ MCP servers stay on this computer unless you tick **Share with my other computer
 
 `claude-setup-sync mcp` shares them now and prints which app has which server.
 
+## Memory
+
+Claude keeps notes per working folder in `~/.claude/projects/<folder-slug>/memory/` (a `MEMORY.md` index plus one file per note). They are what lets Claude know you without being told again. This syncs them between computers so every computer knows the same things.
+
+- The store is a folder on a machine you own, set in `memory_remotes` (SSH, e.g. your home folder on a NAS). It is **never put in git or on GitHub**: memory is personal.
+- Transfer is `rsync` over SSH. Each file is merged three ways (last synced copy, local, remote): the newer change wins, the loser is saved to `~/.local/state/claude-setup-sync/memory-backups/`, an edit beats a delete, and a delete spreads to the other computers (they keep a backup).
+- `MEMORY.md` is merged line by line, so two computers that each added a note both keep it.
+- A lock folder on the remote stops two computers writing at once; it is treated as stale after 2 minutes.
+- The folder names come from the path of your working folder, so the **home path must be the same on every computer** (e.g. `/home/you`).
+
+`claude-setup-sync memory` syncs it now. `claude-setup-sync dry-run` previews. The **Memory** tab shows status and the files per project, and can sync, preview and open the backups.
+
+## Rules
+
+The **Rules** tab lists what you have told Claude to do, and lets you edit it:
+
+- **Global rules** are the bullets between `<!-- rules:start -->` and `<!-- rules:end -->` in `~/.claude/CLAUDE.md`. Add, edit, switch off, switch on and delete. A switched-off rule moves to a comment block right after the list, so it is kept in the file.
+- **Project rules** are the `feedback` notes in each project's memory. Switching one off removes it from that project's `MEMORY.md` and marks it `disabled: true`.
+- Each project's own `CLAUDE.md` is listed read-only.
+- Every change is backed up to `~/.local/state/claude-setup-sync/rules-backups/` first. The tab shows an estimate of the tokens the global rules cost on every message.
+
+Global rules sync to the other computers if you sync `~/.claude/CLAUDE.md` yourself; project rules travel with the memory.
+
+## Project index
+
+On every run, `claude-setup-sync` scans the folders in `project_roots` (one level deep) plus `project_extra`, and writes `~/.local/share/claude-setup-sync/project-index.md`: one row per project with path, a one-line description (from `CLAUDE.md` or the README), stack, last commit, git remote, which docs exist and published ports. It only rewrites the file when something changed, uses local files only, and is **not synced**: each computer indexes its own folders.
+
+It is meant to be read by a skill (for example a `my-projects` skill that tells Claude to look in the index before building something new), so Claude knows about your other projects without loading them into every conversation.
+
 ## When it runs
 
 - At login (30 s after the user session starts)
@@ -82,16 +114,32 @@ The first run on a computer only adds things: it merges that computer's skills a
 | `remotes` | Git repos that hold the library. An entry that is a list holds alternative URLs for one repo (e.g. LAN and VPN address of a NAS); the first that answers is used. Empty: skills and plugins are not synced. |
 | `branch` | Library branch, default `library` |
 | `mcp_shared_remotes` | `user@host:/path/file.json` for MCP servers shared between computers, over SSH. Keep it somewhere only you can read: it holds tokens. Empty: sharing is off. |
+| `memory_remotes` | `user@host:/path/memory` for the memory store, over SSH (a list of alternative addresses for one machine). Empty: memory is not synced. |
+| `project_roots` | Folders whose subfolders are indexed, default `["~/dev"]` |
+| `project_extra` | Single project folders outside `project_roots` |
 | `ignore_skills`, `ignore_plugins` | Names never synced |
+
+## Native window
+
+`native/` is a small Rust + [Slint](https://slint.dev) window with the same tabs as the web GUI: Skills, Plugins, MCP servers (read-only), Rules, Memory and Sync. It is a thin client over the local engine and starts it if it is not running.
+
+```bash
+cd native
+cargo build --release
+./install-desktop.sh      # adds "Claude Setup" to the app menu
+```
+
+`install.sh` hides the web GUI's menu entry; the native window has its own. Adding or removing skills, plugins, marketplaces and MCP servers is still done in the web GUI.
 
 ## GUI
 
-Open **Claude Setup** from the app menu, or run `claude-setup-sync gui`. It opens in your browser:
+Run `claude-setup-sync gui`. It opens in your browser:
 
 - **Skills:** switch each skill on/off, view it, open its folder, remove it, create a new one, or add one from a `.zip`/`.skill` file (drag it onto the page) or a folder
 - **Plugins:** switch on/off, update, uninstall, and search your marketplaces to install new ones
 - **Marketplaces:** add or remove
 - **MCP servers:** every MCP server on this computer, with a tick box per Claude app and one to share it with your other computers; add, edit (tokens stay hidden as •••; you are warned before an edit removes or replaces one; an authorization helper builds the header) or remove
+- **Rules** and **Memory:** as described above
 - **Sync:** where the library is, and the log
 
 Every change syncs to your other computers within a few seconds. A switched-off skill moves to `~/.claude/skills-disabled/`, which Claude Code does not load. Skills and plugins from your claude.ai account are listed read-only.
@@ -108,6 +156,7 @@ The manager stops by itself about 45 s after you close its tab. It listens only 
 | `claude-setup-sync log` | Show the end of the log |
 | `claude-setup-sync gui` | Open the Claude Setup in your browser |
 | `claude-setup-sync mcp` | Share MCP servers between the Claude apps now, and list them |
+| `claude-setup-sync memory` | Sync Claude's memory with the store in `memory_remotes` now |
 
 ## Where things are
 
@@ -119,6 +168,9 @@ The manager stops by itself about 45 s after you close its tab. It listens only 
 | Skills removed or overwritten by a sync (backup copies) | `~/.local/state/claude-setup-sync/removed/` and `conflicts/` |
 | Settings | `~/.config/claude-setup-sync/config.json` (see above) |
 | MCP master list | `~/.config/claude-setup-sync/mcp.json` (mode 600) |
+| Memory | `~/.claude/projects/*/memory/`; local mirror, last-synced state and backups in `~/.local/state/claude-setup-sync/` (`memory-mirror`, `memory-base.json`, `memory-backups/`) |
+| Rule backups | `~/.local/state/claude-setup-sync/rules-backups/` |
+| Project index | `~/.local/share/claude-setup-sync/project-index.md` |
 
 ## Rules
 
