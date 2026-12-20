@@ -13,6 +13,8 @@
     "you@192.168.1.10:/home/you/.config/claude-setup-sync/memory",
     "you@nas-over-vpn:/home/you/.config/claude-setup-sync/memory"
   ],
+  "project_roots": ["~/dev"],
+  "project_extra": [],
   "ignore_skills": [],
   "ignore_plugins": []
 }

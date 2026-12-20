@@ -71,6 +71,11 @@ DEFAULT_CONFIG = {
     # "user@host:/path/to/folder" over SSH, alternatives first-that-answers.
     # It holds personal details, so it is never put in git. Empty: memory not synced.
     "memory_remotes": [],
+    # Folders whose sub-folders are indexed as projects for the `my-projects`
+    # skill (index file: ~/.local/share/claude-setup-sync/project-index.md),
+    # and single extra repos outside them.
+    "project_roots": ["~/dev"],
+    "project_extra": [],
     # Skill folder names never synced (besides "synced" and dot-folders).
     "ignore_skills": [],
     # Plugin ids never synced.
@@ -415,6 +420,13 @@ def sync(dry_run: bool = False) -> int:
         memory_share.share(dry_run=dry_run)
     except Exception as e:  # noqa: BLE001 - never let memory sync stop the skill sync
         log(f"memory: ERROR: {e}", always=True)
+
+    # Index this computer's projects for Claude (local files only).
+    try:
+        import project_index
+        project_index.refresh()
+    except Exception as e:  # noqa: BLE001
+        log(f"project index: ERROR: {e}", always=True)
 
     branch = cfg["branch"]
     if not cfg["remotes"]:
