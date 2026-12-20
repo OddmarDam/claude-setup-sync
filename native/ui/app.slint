@@ -1,4 +1,4 @@
-import { Button, Switch, TabWidget, ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { Button, Switch, TabWidget, ScrollView, TextEdit, VerticalBox, HorizontalBox } from "std-widgets.slint";
 
 export struct Row {
     id: string,
@@ -86,6 +86,7 @@ export component MainWindow inherits Window {
     in property <bool> busy;
     in property <bool> memory-enabled: true;
     in property <string> toast;
+    in-out property <int> tab;
 
     callback sync-now();
     callback reload();
@@ -120,6 +121,7 @@ export component MainWindow inherits Window {
         }
         TabWidget {
             vertical-stretch: 1;
+            current-index <=> root.tab;
             Tab {
                 title: "Skills";
                 VerticalLayout {
@@ -166,7 +168,7 @@ export component MainWindow inherits Window {
                     Section { text: "Projects on this computer"; }
                     RowList { rows: root.memory-projects; empty-text: "No memory files yet."; vertical-stretch: 1; }
                     Section { text: "Recent activity"; }
-                    ScrollView { height: 90px; Text { text: root.memory-log; font-size: 12px; font-family: "monospace"; opacity: 0.8; } }
+                    TextEdit { height: 110px; read-only: true; wrap: no-wrap; font-size: 12px; text: root.memory-log; }
                 }
             }
             Tab {
@@ -175,7 +177,7 @@ export component MainWindow inherits Window {
                     spacing: 8px;
                     Text { text: root.sync-info; font-size: 13px; wrap: word-wrap; }
                     Section { text: "Log"; }
-                    ScrollView { Text { text: root.log-text; font-size: 12px; font-family: "monospace"; } }
+                    TextEdit { vertical-stretch: 1; read-only: true; wrap: no-wrap; font-size: 12px; text: root.log-text; }
                 }
             }
         }

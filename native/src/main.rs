@@ -198,7 +198,7 @@ fn load(b: &Backend) -> Result<Data, String> {
         mem_projects,
         mem_info,
         mem_enabled,
-        mem_log: log_lines(&mem["log"]),
+        mem_log: { let l = log_lines(&mem["log"]); if l.is_empty() { "No memory changes logged yet. Entries appear when files are sent or received.".into() } else { l } },
         log: log_lines(&sync["log"]),
         sync_info,
     })
@@ -293,6 +293,10 @@ fn main() -> Result<(), slint::PlatformError> {
     };
     let child = Arc::new(Mutex::new(child));
     let w = ui.as_weak();
+    // For testing: CLAUDE_SETUP_TAB=3 opens the fourth tab.
+    if let Some(n) = std::env::var("CLAUDE_SETUP_TAB").ok().and_then(|v| v.parse().ok()) {
+        ui.set_tab(n);
+    }
 
     ui.on_reload({ let (b, w) = (backend.clone(), w.clone()); move || refresh(&b, &w) });
     ui.on_sync_now({ let (b, w) = (backend.clone(), w.clone()); move || action(&b, &w, |b| b.post("/api/sync", json!({}))) });
