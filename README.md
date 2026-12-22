@@ -55,7 +55,7 @@ MCP servers stay on this computer unless you tick **Share with my other computer
 
 ## Memory
 
-Claude keeps notes per working folder in `~/.claude/projects/<folder-slug>/memory/` (a `MEMORY.md` index plus one file per note). They are what lets Claude know you without being told again. This syncs them between computers so every computer knows the same things.
+Claude keeps notes per working folder in `~/.claude/projects/<folder-slug>/memory/` (a `MEMORY.md` index plus one file per note). They are what lets Claude know you without being told again. This syncs them, plus your global `~/.claude/CLAUDE.md`, between computers so every computer knows the same things.
 
 - The store is a folder on a machine you own, set in `memory_remotes` (SSH, e.g. your home folder on a NAS). It is **never put in git or on GitHub**: memory is personal.
 - Transfer is `rsync` over SSH. Each file is merged three ways (last synced copy, local, remote): the newer change wins, the loser is saved to `~/.local/state/claude-setup-sync/memory-backups/`, an edit beats a delete, and a delete spreads to the other computers (they keep a backup).
@@ -74,7 +74,7 @@ The **Rules** tab lists what you have told Claude to do, and lets you edit it:
 - Each project's own `CLAUDE.md` is listed read-only.
 - Every change is backed up to `~/.local/state/claude-setup-sync/rules-backups/` first. The tab shows an estimate of the tokens the global rules cost on every message.
 
-Global rules sync to the other computers if you sync `~/.claude/CLAUDE.md` yourself; project rules travel with the memory.
+Global rules and project rules both travel with the memory sync: `~/.claude/CLAUDE.md` is one of the files it keeps in step (see Memory), as long as `memory_remotes` is set.
 
 ## Project index
 
