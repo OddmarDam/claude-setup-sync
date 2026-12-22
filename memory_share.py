@@ -9,7 +9,8 @@ never to git or GitHub.
 Each run copies the store to a local mirror (rsync), compares three states per
 file (last sync = base, this computer = local, store = remote), applies the
 changes both ways and copies the mirror back. Whatever changed since the last
-sync wins. If both sides changed the same file, MEMORY.md is merged line by
+sync wins. A memory folder that is moved away or replaced as a whole is not a
+deletion: the store's copy is put back. If both sides changed the same file, MEMORY.md is merged line by
 line (nothing is dropped unless one side removed it); any other file keeps the
 newer version and the older one is saved under
 ~/.local/state/claude-setup-sync/memory-backups/. An edit beats a delete.
@@ -158,6 +159,36 @@ def put(src: Path, dst: Path) -> None:
     os.replace(tmp, dst)
 
 
+def forget_vanished(base: dict[str, str], base_text: dict[str, str],
+                    local: dict[str, Path]) -> list[str]:
+    """A memory folder can be moved away as a whole (Claude Code does this to
+    ~/.claude/.cloud-memory-backups) and later get a fresh MEMORY.md. That is
+    not an edit: when no synced note is left and no line of the old index
+    survives, forget the folder was ever synced here, so the store's copy comes
+    back instead of being deleted. Returns the folders affected."""
+    folders: dict[str, list[str]] = {}
+    for key in base:
+        parts = key.split("/")
+        if parts[0] == "projects":
+            folders.setdefault("/".join(parts[:3]), []).append(key)
+    gone = []
+    for d, keys in sorted(folders.items()):
+        index = f"{d}/{INDEX_NAME}"
+        if any(k in local for k in keys if k != index):
+            continue
+        if index in local:
+            if sha(local[index]) == base.get(index):      # untouched (it may be empty)
+                continue
+            old = {x for x in base_text.get(index, "").splitlines() if x.strip()}
+            if old & set(local[index].read_text(errors="replace").splitlines()):
+                continue
+        gone.append(d)
+        for key in keys:
+            del base[key]
+            base_text.pop(key, None)
+    return gone
+
+
 def run_sync(dry_run: bool = False) -> list[str]:
     """One exchange with the store. Returns what changed (human text)."""
     if not _remotes():
@@ -181,6 +212,8 @@ def run_sync(dry_run: bool = False) -> list[str]:
         base_text = base_all.get("index_text", {})
         L, R = local_files(), mirror_files()
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        for folder in forget_vanished(base, base_text, L):
+            changes.append(f"{folder}: folder was moved or replaced here, not treated as a deletion")
         new_base: dict[str, str] = {}
         new_text: dict[str, str] = {}
         mirror_dirty = False
