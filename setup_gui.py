@@ -181,11 +181,14 @@ class SyncWorker:
     def __init__(self):
         self.event = threading.Event()
         self.running = False
+        self.retry_failed = False
         self.last_time: float | None = None
         self.last_error: str | None = None
         threading.Thread(target=self._loop, daemon=True).start()
 
-    def request(self):
+    def request(self, retry_failed: bool = False):
+        if retry_failed:
+            self.retry_failed = True
         self.event.set()
 
     def _loop(self):
@@ -193,10 +196,11 @@ class SyncWorker:
             self.event.wait()
             time.sleep(1.0)            # gather a burst of clicks into one sync
             self.event.clear()
+            retry, self.retry_failed = self.retry_failed, False
             self.running = True
             try:
                 with ss.SyncLock(blocking=True):
-                    ss.sync()
+                    ss.sync(retry_failed=retry)
                 self.last_error = None
             except Exception as e:  # noqa: BLE001
                 self.last_error = str(e)
@@ -208,11 +212,15 @@ class SyncWorker:
     def status(self) -> dict:
         last = None
         for line in reversed(log_tail(200)):
-            if " synced: " in line or line.endswith(" in sync") or "ERROR" in line \
+            if " synced: " in line or line.endswith(" in sync") or " in sync except " in line or "ERROR" in line \
                     or "not reachable; nothing done" in line:
                 last = line
                 break
-        return {"running": self.running, "error": self.last_error, "last_line": last}
+        failed = [{"name": n, "error": f["error"]} for n, f in ss.read_failed().items()]
+        # Also given as "error", so a native window built before "failed" existed shows it.
+        error = self.last_error or "; ".join(f"{f['name']}: {f['error']}" for f in failed) or None
+        return {"running": self.running, "error": error, "sync_error": self.last_error,
+                "failed": failed, "last_line": last}
 
 
 # ---------------------------------------------------------------- actions
@@ -539,7 +547,7 @@ def make_handler(app: App, port_ref: list):
                 raise ValueError("not found")
             msg = None
             if path == "/api/sync":
-                w.request()
+                w.request(retry_failed=True)
                 return {"message": "sync started"}
             if path == "/api/skill/toggle":
                 msg = skill_toggle(body.get("name"), body.get("enabled"))

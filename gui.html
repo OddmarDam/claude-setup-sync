@@ -645,6 +645,7 @@ async function ping() {
     const d = await api("/api/ping", {});
     const s = d.sync, pill = $("#syncpill");
     if (s.running) { pill.className = "pill run"; pill.textContent = "Syncing…"; }
+    else if (s.failed.length && !s.sync_error && !(s.last_line || "").includes("ERROR")) { pill.className = "pill err"; pill.textContent = `${s.failed.length} failed, see Sync tab`; pill.title = s.error; }
     else if (s.error || (s.last_line || "").includes("ERROR")) { pill.className = "pill err"; pill.textContent = "Sync error, see Sync tab"; pill.title = s.error || s.last_line; }
     else if ((s.last_line || "").includes("not reachable")) { pill.className = "pill err"; pill.textContent = "Library offline"; pill.title = s.last_line; }
     else { pill.className = "pill"; pill.textContent = s.last_line ? "In sync · " + s.last_line.slice(11, 16) : "Not synced yet"; pill.title = s.last_line || ""; }

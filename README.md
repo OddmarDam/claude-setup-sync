@@ -150,7 +150,7 @@ The manager stops by itself about 45 s after you close its tab. It listens only 
 
 | Command | What it does |
 |---|---|
-| `claude-setup-sync` | Sync now |
+| `claude-setup-sync` | Sync now. In a terminal, or with `--retry`, it also retries failed plugin installs |
 | `claude-setup-sync status` | Show what is synced and what would change |
 | `claude-setup-sync dry-run` | Show what a sync would change, without doing it |
 | `claude-setup-sync log` | Show the end of the log |
@@ -164,7 +164,7 @@ The manager stops by itself about 45 s after you close its tab. It listens only 
 |---|---|
 | Library | The `library` branch of the repos in `remotes` |
 | Local clone of the library | `~/.local/share/claude-setup-sync/library` |
-| Last-sync state, log | `~/.local/state/claude-setup-sync/` |
+| Last-sync state, log, failed plugin installs | `~/.local/state/claude-setup-sync/` (`base.json`, `sync.log`, `failed.json`) |
 | Skills removed or overwritten by a sync (backup copies) | `~/.local/state/claude-setup-sync/removed/` and `conflicts/` |
 | Settings | `~/.config/claude-setup-sync/config.json` (see above) |
 | MCP master list | `~/.config/claude-setup-sync/mcp.json` (mode 600) |
@@ -177,6 +177,6 @@ The manager stops by itself about 45 s after you close its tab. It listens only 
 - **Two library remotes disagree on a file:** the one listed first in `remotes` wins.
 - **Both sides changed the same skill:** the library wins. The local version is copied to `conflicts/`.
 - **Removed on one side, edited on the other:** the edit is kept.
-- **A plugin fails to install** (e.g. it needs config values or asks you to approve a command): it is logged and retried on every run. Install it by hand once with `claude plugin install <id>`.
+- **A plugin fails to install** (e.g. it needs config values or asks you to approve a command): it is logged, the GUI shows "1 failed, see Sync tab" instead of "In sync", and it is retried after 24 hours. **Sync now**, or `claude-setup-sync` in a terminal, retries at once. Install it by hand with `claude plugin install <id>`, or, if its repo no longer exists, uninstall it on a computer that has it or put it in `ignore_plugins`.
 - **A skill folder that is a symlink** (a skill you are developing in a repo) is uploaded but never overwritten locally.
 - The `claude-plugins-official` marketplace is never removed.

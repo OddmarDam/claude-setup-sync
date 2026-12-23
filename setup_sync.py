@@ -32,6 +32,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOME = Path.home()
@@ -51,6 +52,9 @@ OLD_DIRS = [
 ]
 BASE_FILE = STATE_DIR / "base.json"
 LOG_FILE = STATE_DIR / "sync.log"
+# Plugin and marketplace commands that failed on this computer in the last sync.
+FAILED_FILE = STATE_DIR / "failed.json"
+RETRY_HOURS = 24
 
 DEFAULT_CONFIG = {
     # Branch of the repo that holds the library (the tool's code is on main).
@@ -401,7 +405,15 @@ def read_remote(ignore_s: set[str], ignore_p: set[str]) -> tuple[dict, dict]:
 
 # ---------------------------------------------------------------- sync
 
-def sync(dry_run: bool = False) -> int:
+def read_failed() -> dict:
+    """{"plugin <id>": {"command", "error", "time"}} for what the last sync could not do."""
+    try:
+        return json.loads(FAILED_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def sync(dry_run: bool = False, retry_failed: bool = False) -> int:
     cfg = load_config()
     ignore_s, ignore_p = set(cfg["ignore_skills"]), set(cfg["ignore_plugins"])
 
@@ -464,11 +476,11 @@ def sync(dry_run: bool = False) -> int:
         where = "library" if action == "to_remote" else "this computer"
         return f"{kind} {key}: {verb} on {where}"
 
-    plan = ([describe("skill", *a) for a in s_actions]
-            + [describe("marketplace", *a) for a in m_actions]
-            + [describe("plugin", *a) for a in p_actions])
+    plan = [(f"{kind} {a[0]}", describe(kind, *a))
+            for kind, actions in (("skill", s_actions), ("marketplace", m_actions), ("plugin", p_actions))
+            for a in actions]
     if dry_run:
-        print("\n".join(plan) if plan else "In sync, nothing to do.")
+        print("\n".join(text for _, text in plan) if plan else "In sync, nothing to do.")
         return 0
 
     # 1. Library side: write, commit, push to every reachable remote.
@@ -531,45 +543,63 @@ def sync(dry_run: bool = False) -> int:
             log(f"installed skill {name}{'' if is_enabled(value) else ' (disabled)'}", always=VERBOSE)
 
     # 3. This computer: marketplaces, then plugins.
+    earlier, failed = read_failed(), {}
+
+    def attempt(kind: str, key: str, *cmd: str) -> bool:
+        """Run a claude command. One that failed is not repeated for RETRY_HOURS,
+        unless retry_failed is set or the command is a different one."""
+        name, shown = f"{kind} {key}", " ".join(cmd)
+        prev = earlier.get(name)
+        if (prev and prev["command"] == shown and not retry_failed
+                and 0 <= time.time() - prev["time"] < RETRY_HOURS * 3600):
+            failed[name] = prev
+            return False
+        try:
+            p = claude(*cmd, check=False)
+            rc, err = p.returncode, " ".join((p.stderr.strip() or p.stdout.strip()).split())
+        except subprocess.TimeoutExpired:
+            rc, err = "timeout", "no answer from claude"
+        log(f"{shown}: rc={rc} {err[:500] if rc != 0 else ''}".rstrip(), always=VERBOSE or rc != 0)
+        if rc != 0:
+            failed[name] = {"command": shown, "error": err[:500], "time": time.time()}
+        return rc == 0
+
     for name, action, value in m_actions:
         if action == "to_remote":
             continue
         if value is None:
             if name not in PROTECTED_MARKETPLACES:
-                p = claude("plugin", "marketplace", "remove", name, check=False)
-                log(f"marketplace remove {name}: rc={p.returncode} {p.stderr.strip()[:200]}", always=VERBOSE)
+                attempt("marketplace", name, "plugin", "marketplace", "remove", name)
         elif name not in local_p["marketplaces"]:
-            p = claude("plugin", "marketplace", "add", marketplace_arg(value), check=False)
-            log(f"marketplace add {name}: rc={p.returncode} {p.stderr.strip()[:200]}", always=VERBOSE)
+            attempt("marketplace", name, "plugin", "marketplace", "add", marketplace_arg(value))
     for pid, action, value in p_actions:
         if action == "to_remote":
             continue
         cur = local_p["plugins"].get(pid)
         if value is None:
-            p = claude("plugin", "uninstall", pid, check=False)
-            log(f"plugin uninstall {pid}: rc={p.returncode} {p.stderr.strip()[:200]}", always=VERBOSE)
+            attempt("plugin", pid, "plugin", "uninstall", pid)
             continue
         if cur is None:
-            p = claude("plugin", "install", pid, check=False)
-            log(f"plugin install {pid}: rc={p.returncode} {p.stderr.strip()[:300]}",
-                always=VERBOSE or p.returncode != 0)
-            if p.returncode != 0:
+            if not attempt("plugin", pid, "plugin", "install", pid):
                 continue
             cur = {"enabled": True}
         if cur["enabled"] != value["enabled"]:
-            verb = "enable" if value["enabled"] else "disable"
-            p = claude("plugin", verb, pid, check=False)
-            log(f"plugin {verb} {pid}: rc={p.returncode} {p.stderr.strip()[:200]}", always=VERBOSE)
+            attempt("plugin", pid, "plugin", "enable" if value["enabled"] else "disable", pid)
+    FAILED_FILE.write_text(json.dumps(failed, indent=2, sort_keys=True) + "\n")
 
-    # 4. Base = what this computer actually has now, so a failed install is retried next run.
+    # 4. Base = what this computer actually has now, so a failed install stays pending.
     new_base = {"skills": read_skills(LOCAL_ROOTS, ignore_s),
                 "plugins": read_local_plugins(ignore_p)}
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     BASE_FILE.write_text(json.dumps(new_base, indent=2, sort_keys=True) + "\n")
 
-    if plan:
-        log("synced: " + "; ".join(plan), always=VERBOSE)
-    else:
+    done = [text for name, text in plan if name not in failed]
+    if done:
+        log("synced: " + "; ".join(done), always=VERBOSE)
+    if failed:
+        log(f"in sync except {len(failed)} failed: {', '.join(failed)}"
+            f" (retried after {RETRY_HOURS} h, or with Sync now)", always=VERBOSE)
+    elif not done:
         log("in sync")
     return 0
 
@@ -632,6 +662,8 @@ def main() -> int:
     ap.add_argument("command", nargs="?", default="sync",
                     choices=["sync", "status", "dry-run", "log", "gui", "mcp", "memory"])
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--retry", action="store_true",
+                    help="sync: retry failed plugin installs now (always done when run in a terminal)")
     ap.add_argument("--no-browser", action="store_true", help="gui: don't open a browser")
     ap.add_argument("--port", type=int, default=0, help="gui: port (default: a free one)")
     args = ap.parse_args()
@@ -670,7 +702,8 @@ def main() -> int:
         with SyncLock():
             if args.command == "status":
                 return status()
-            return sync(dry_run=args.command == "dry-run")
+            return sync(dry_run=args.command == "dry-run",
+                        retry_failed=args.retry or sys.stdout.isatty())
     except BlockingIOError:
         log("another sync is running; skipped")
         return 0

@@ -402,7 +402,9 @@ fn main() -> Result<(), slint::PlatformError> {
                         let st = &v["sync"];
                         let running = st["running"].as_bool().unwrap_or(false);
                         let line = st["last_line"].as_str().unwrap_or("");
+                        let failed = st["failed"].as_array().map_or(0, |a| a.len());
                         let (text, kind) = if running { ("Syncing…".to_string(), 1) }
+                            else if failed > 0 && st["sync_error"].is_null() && !line.contains("ERROR") { (format!("{failed} failed, see Sync tab"), 2) }
                             else if st["error"].as_str().is_some() || line.contains("ERROR") { ("Sync error, see Sync tab".to_string(), 2) }
                             else if line.contains("not reachable") { ("Library offline".to_string(), 2) }
                             else if line.is_empty() { ("Not synced yet".to_string(), 0) }
